@@ -28,7 +28,7 @@
     else status.textContent = '正在准备游戏…';
     document.documentElement.dataset.gameStartup = 'loading';
     try {
-      const game = await import('./app.js?v=40');
+      const game = await import('./app.js?v=41');
       status.textContent = '';
       game.enableStartup({watchBridge});
       document.documentElement.dataset.gameStartup = 'ready';

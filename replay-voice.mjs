@@ -5,10 +5,14 @@ export const VISITOR_LINES = [
   {text:'它知道车停下来就有吃的。',src:'./audio/visitor-03-female.mp3?v=27',duration:2.536375},
 ];
 
-export function visitorTimeline(recordingDuration) {
+const REPLAY_TARGET_SECONDS = 40;
+
+export function visitorTimeline(recordingDuration, introSeconds = 0) {
   const lead=.8,gap=.45,tail=.45;
   const minimum=lead+VISITOR_LINES.reduce((sum,line)=>sum+line.duration,0)+gap*2+tail;
-  const duration=Math.max(minimum,Number.isFinite(recordingDuration)?recordingDuration:0);
+  const recordingSeconds = Number.isFinite(recordingDuration) ? recordingDuration : 0;
+  const playbackBudget = Math.round(REPLAY_TARGET_SECONDS - introSeconds);
+  const duration = Math.max(minimum, Math.min(recordingSeconds, playbackBudget));
   const extra=(duration-minimum)/3;
   let start=lead;
   const cues=VISITOR_LINES.map(line=>{

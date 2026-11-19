@@ -13,7 +13,7 @@ import {WatchPreflight} from './watch-preflight.mjs?v=20';
 import {CharacterMotion,HORIZONTAL_SPEED_SCALE} from './character-motion.mjs?v=28';
 import {encountersComplete,ReplayTransition} from './replay-transition.mjs?v=33';
 import {ORBIT_SECONDS,loadVisitorShot} from './visitor-shot.js?v=36';
-import {VISITOR_LINES,visitorTimeline,ReplayVoice} from './replay-voice.mjs?v=27';
+import {VISITOR_LINES,visitorTimeline,ReplayVoice} from './replay-voice.mjs?v=41';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const ui = {
@@ -703,7 +703,11 @@ async function prepareReplay() {
     const start=Math.max(0,state.recording.duration-ORBIT_SECONDS);
     const frame=state.recording.frameAt(start);
     prepared.render({...frame,viewpoint:'car',orbitProgress:prefersReducedMotion?1:0,snap:true},start*1000);
-    $('#replayTime').textContent=`00:00 / ${formatTime(visitorTimeline(state.recording.duration).duration)}`;
+    const {coverMs,holdMs,revealMs} = state.replayTransition;
+    const introSeconds = (coverMs + holdMs + revealMs) / 1000 + (prefersReducedMotion ? 0 : ORBIT_SECONDS);
+    state.replayTimeline = visitorTimeline(state.recording.duration, introSeconds);
+    state.replayDuration = state.replayTimeline.duration;
+    $('#replayTime').textContent=`00:00 / ${formatTime(state.replayDuration)}`;
     $('#transitionStatus').textContent='';state.replayReady=true;world.dispose();
   } catch(error) {
     if(state.mode!=='transition'||(prepared&&replayWorld!==prepared))return;
@@ -748,17 +752,16 @@ function formatTime(seconds) {
 }
 function startReplay() {
   cancelVoice();state.replayElapsed=0;state.replayPlaying=true;state.replayFinished=false;state.lineIndex=-1;state.replaySnap=true;
-  state.replayTimeline=visitorTimeline(state.recording.duration);state.replayDuration=state.replayTimeline.duration;
+  state.lastTick=performance.now();
   visitorVoice.retry();
   ui.replayTitle.textContent='路过时的画面';
   $('#visitorLine').textContent='';$('#replayPlay').textContent='暂停';
 }
-function updateReplay(seconds,now) {
-  if(state.mode!=='replay')return;
+function updateReplay(seconds) {
   if(state.replayPlaying)state.replayElapsed=Math.min(state.replayDuration,visitorVoice.limitTime(state.replayTimeline,state.replayElapsed+seconds,state.voiceEnabled));
   const duration=state.replayDuration;
   const progress=clamp(state.replayElapsed/duration,0,1);
-  // Very short recordings slow slightly so the three selected takes finish intact.
+  // Map the full recording onto the presentation clock. Speech stays at its original speed.
   const sourceTime=progress*state.recording.duration;
   const frame=state.recording.frameAt(sourceTime);
   if(state.replayPlaying||state.replaySnap||replayWorld.lastTime!==sourceTime*1000||replayWorld.lastFrame?.viewpoint!==state.replayView) {
@@ -781,7 +784,13 @@ function updateReplay(seconds,now) {
 }
 function tick(now) {
   if (!ui.entry.hidden) return;
-  const seconds=Math.min(.1,Math.max(0,(now-state.lastTick)/1000));state.lastTick=now;
+  const elapsedSeconds = Math.max(0,(now-state.lastTick)/1000);
+  state.lastTick = Math.max(state.lastTick,now);
+  if(state.mode==='replay') {
+    updateReplay(elapsedSeconds);
+    return;
+  }
+  const seconds = Math.min(.1,elapsedSeconds);
   if(!Number.isFinite(state.playerTargetX))state.playerTargetX=.27;
   if(!Number.isFinite(state.playerX))state.playerX=state.playerTargetX;
   updateKeyboardInput(seconds,now);state.playerX=lerp(state.playerX,state.playerTargetX,prefersReducedMotion?1:.12);
@@ -789,7 +798,6 @@ function tick(now) {
   if(state.mode!=='replay'&&state.mode!=='transition')world.render(state.mode==='idle'?{x:.76,...restingPose()}:sceneFrame(now),now);
   showFoodTarget();
   updateReplayTransition(now);
-  updateReplay(seconds,now);
 }
 function runFrame(now) {
   try { tick(now); }
@@ -868,9 +876,9 @@ for(const button of $$('#manualControls button[data-control]')) {
 window.addEventListener('keydown',event=>{if(state.inputMode!=='keyboard'||state.mode!=='monkey'||(event.target instanceof Element&&(event.target.matches('input,textarea,select')||event.target.isContentEditable)))return;const control=keyToControl(event);if(!control||(event.code==='Space'&&event.target.closest?.('button,a,summary')))return;event.preventDefault();state.keys.add(control);});
 window.addEventListener('keyup',event=>{const control=keyToControl(event);if(control)state.keys.delete(control);});
 window.addEventListener('blur',()=>state.keys.clear());
-$('#replayPlay').addEventListener('click',()=>{if(state.replayFinished){startReplay();return;}state.replayPlaying=!state.replayPlaying;$('#replayPlay').textContent=state.replayPlaying?'暂停':'播放';syncReplayVoice();});
+$('#replayPlay').addEventListener('click',()=>{if(state.replayFinished){startReplay();return;}state.replayPlaying=!state.replayPlaying;state.lastTick=performance.now();$('#replayPlay').textContent=state.replayPlaying?'暂停':'播放';syncReplayVoice();});
 $('#replayRewind').addEventListener('click',startReplay);
-$('#replaySeek').addEventListener('input',event=>{state.replayElapsed=Number(event.target.value)/1000*state.replayDuration;state.replayFinished=false;state.lineIndex=-2;state.replaySnap=true;$('#replayPlay').textContent=state.replayPlaying?'暂停':'播放';syncReplayVoice(true);});
+$('#replaySeek').addEventListener('input',event=>{state.lastTick=performance.now();state.replayElapsed=Number(event.target.value)/1000*state.replayDuration;state.replayFinished=false;state.lineIndex=-2;state.replaySnap=true;$('#replayPlay').textContent=state.replayPlaying?'暂停':'播放';syncReplayVoice(true);});
 for(const button of $$('#viewChoices button'))button.addEventListener('click',()=>setReplayView(button.dataset.view));
 $('#voiceToggle').addEventListener('click',()=>{if(state.voiceEnabled&&visitorVoice.blocked)visitorVoice.retry();else state.voiceEnabled=!state.voiceEnabled;renderVoiceToggle();syncReplayVoice(true);});
 $('#replayRestart').addEventListener('click',()=>location.reload());
@@ -886,6 +894,7 @@ window.addEventListener('pagehide',event=>{
   clearInterval(frameWatchdog);stopCamera();world.dispose();replayWorld?.dispose();
 });
 document.addEventListener('visibilitychange',()=>{
+  if(state.mode==='replay')state.lastTick=performance.now();
   if(document.hidden){state.foodWarningUntil=0;showFoodWarning(performance.now());}
 });
 window.addEventListener('pageshow',event=>{
