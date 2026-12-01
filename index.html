@@ -56,7 +56,7 @@
           <p class="setup-detail">选择你想怎样控制猕猴。</p>
           <button id="gamepadChoice" class="input-choice" type="button"><strong>手柄游玩</strong><span>Xbox 左摇杆移动，右摇杆环视，手柄震动提示物品和碰撞。</span></button>
           <button id="cameraStartButton" class="input-choice" type="button" disabled><strong>体感游玩</strong><span>坐着张开双掌。左＋中左转，中＋中前进，中＋右右转。左右各一掌，上下摆动可攀爬。</span></button>
-          <button id="keyboardStartButton" class="input-choice" type="button" disabled><strong>键盘游玩</strong><span>↑ 前进，↓ 后退，← → 转向。轻点微调，按住连续转。</span></button>
+          <button id="keyboardStartButton" class="input-choice" type="button" disabled><strong>键盘游玩</strong><span>W 前进，S 后退，A 左转，D 右转。轻点微调，按住连续转。</span></button>
         </div>
         <button id="optionalWatch" class="text-button" type="button" hidden>为体感或键盘配对 Apple Watch</button>
         <section id="gamepadStep" aria-labelledby="padTitle" hidden>
@@ -147,8 +147,8 @@
                 <dt>Xbox 手柄</dt><dd>左摇杆按屏幕方向移动，倾斜越大走得越快。右摇杆自由环视，按住 RT 奔跑。靠近步行游客时按下右摇杆切换相机或帽子。A 拾取、抢取、交换或进食，轻按并松开 LT 挥左手、RT 挥右手，X 闻食物，B 放下。LB / RB 举起对应的手，方向键 ↑ 举双手、↓ 蹲下、← / → 伸左手或右手。按住 LT 时，LB / RB 弯肘，方向键 ↑ 展臂、↓ 俯身、← 双手前伸、→ 停留。菜单键进入回看，回放中 A 暂停或继续，X 从头播放。</dd>
                 <dt>体感行走与转向</dt><dd>摄像头小窗从左到右等分为三区。双掌朝镜头张开，两手都在中区就向前走，一手在中区、另一手在左区或右区就原地向该侧转。收起任一手就停步。</dd>
                 <dt>体感攀爬</dt><dd>靠近树干、护栏或停稳的车，左右区各放一只张开的手掌。两手反复上下摆动，可以同时动，也可以交替动。每摆一次向上爬一段，停手就悬停。到顶后可以走出边缘跳下。</dd>
-                <dt>键盘与视角</dt><dd>↑ 朝猴子面向的方向前进，↓ 倒退。轻点 ← / → 微调朝向，按住连续转。边走边转可以绕弯，配合 Shift 可以奔跑。J / L 也能转身。按住鼠标右键左右拖动可以转身，拖得越远转得越多。Mac 也可以按住 Control 用左键拖动。镜头跟在猴子身后，左键拖动可环顾四周、调整俯仰，松开后会转回猴子身后。</dd>
-                <dt>招呼游客 · A / D</dt><dd>即使猴子静止，路过的游客也可能停下观看、抛来食物，或转身避开。举起一只手，可以招呼正在看你的游客。倒回来的车里也有人留意你的动作。</dd>
+                <dt>键盘与视角</dt><dd>W 朝猴子面向的方向前进，S 倒退。轻点 A / D 微调朝向，按住连续转。边走边转可以绕弯，配合 Shift 可以奔跑。也可以用方向键移动，或用 J / L 转身。按住鼠标右键左右拖动可以转身，拖得越远转得越多。Mac 也可以按住 Control 用左键拖动。镜头跟在猴子身后，左键拖动可环顾四周、调整俯仰，松开后会转回猴子身后。</dd>
+                <dt>招呼游客 · U / O</dt><dd>即使猴子静止，路过的游客也可能停下观看、抛来食物，或转身避开。举起一只手，可以招呼正在看你的游客。倒回来的车里也有人留意你的动作。</dd>
                 <dt>抢相机或帽子</dt><dd>空手靠近步行游客，先看清高亮的物品。按 V 或点「改抢」切换目标，按 F 抢取。体感模式用一只手握拳半秒确认。拿到后可以放下，也可以在失主递来食物时接受交换。</dd>
                 <dt>拾取 · F</dt><dd>走近食物，让它进入光圈。把整只手留在镜头里，左手或右手握拳半秒，就用那只手捡起。一次拿一份。</dd>
                 <dt>闻一下 · G</dt><dd>任意一只手握拳靠近鼻前 0.6 秒，另一只手可以放下。想再闻一次，先放低这只手再抬起。闻食物会保留手里的食物和当前体力，也不会触发下一次投喂。</dd>
@@ -190,16 +190,16 @@
         <div id="manualControls" class="manual-controls keyboard-controls" hidden>
           <button id="keyboardHelpToggle" type="button" aria-expanded="false" aria-controls="keyboardHelp">操作按键</button>
           <div id="keyboardHelp" class="keyboard-help" hidden>
-            <button type="button" data-control="left"><kbd>←</kbd> 左转</button><button type="button" data-control="right"><kbd>→</kbd> 右转</button>
-            <button type="button" data-control="approach"><kbd>↑</kbd> 前进</button><button type="button" data-control="retreat"><kbd>↓</kbd> 后退</button>
+            <button type="button" data-control="left"><kbd>A</kbd> 左转</button><button type="button" data-control="right"><kbd>D</kbd> 右转</button>
+            <button type="button" data-control="approach"><kbd>W</kbd> 前进</button><button type="button" data-control="retreat"><kbd>S</kbd> 后退</button>
             <button type="button" data-control="run"><kbd>Shift</kbd> 奔跑</button>
-            <button type="button" data-control="leftRaise"><kbd>A</kbd> 举左手</button><button type="button" data-control="rightRaise"><kbd>D</kbd> 举右手</button>
+            <button type="button" data-control="leftRaise"><kbd>U</kbd> 举左手</button><button type="button" data-control="rightRaise"><kbd>O</kbd> 举右手</button>
             <button type="button" data-control="leftReach"><kbd>Q</kbd> 左手前伸</button><button type="button" data-control="rightReach"><kbd>E</kbd> 右手前伸</button>
-            <button type="button" data-control="bothRaise"><kbd>W</kbd> 双手举起</button><button type="button" data-control="reach"><kbd>空格</kbd> 双手前伸</button>
+            <button type="button" data-control="bothRaise"><kbd>I</kbd> 双手举起</button><button type="button" data-control="reach"><kbd>空格</kbd> 双手前伸</button>
             <button type="button" data-control="leftBend"><kbd>Z</kbd> 左肘弯曲</button><button type="button" data-control="rightBend"><kbd>X</kbd> 右肘弯曲</button>
             <button type="button" data-control="spread"><kbd>T</kbd> 双臂展开</button><button type="button" data-control="bow"><kbd>B</kbd> 身体前倾</button>
             <button type="button" data-control="turnLeft"><kbd>J</kbd> 左转</button><button type="button" data-control="turnRight"><kbd>L</kbd> 右转</button>
-            <button type="button" data-control="crouch"><kbd>C</kbd> 蹲下</button><button type="button" data-control="still"><kbd>S</kbd> 停留</button>
+            <button type="button" data-control="crouch"><kbd>C</kbd> 蹲下</button><button type="button" data-control="still"><kbd>K</kbd> 停留</button>
           </div>
         </div>
         <button id="finishObservation" class="finish-button" type="button" hidden>结束观察并回看</button>
@@ -234,6 +234,6 @@
       <footer class="replay-footer"><button id="voiceToggle" class="footer-button" type="button" aria-pressed="true">游客声音：开</button><button id="replayRestart" class="footer-button" type="button">重新开始</button></footer>
     </div>
   </section>
-  <script defer src="./boot.js?v=78"></script>
+  <script defer src="./boot.js?v=79"></script>
 </body>
 </html>

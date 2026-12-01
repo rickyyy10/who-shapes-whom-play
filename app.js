@@ -2,7 +2,7 @@ import {nearestPerch,perchNames,ClimbControls,stepClimb,landingSpot,jumpIfOffSur
 import {MacPadMotor} from './mac-pad-motor.mjs';
 import {PadInput,PadRumble,padTravelTarget,rumbleMotor} from './gamepad.mjs?v=75';
 import {leanAxis,roadX,worldX,onMap,ROAD_HALF_WIDTH} from './terrain.mjs';
-import {KeyboardControls,keyboardTravelTarget} from './keyboard-navigation.mjs';
+import {KeyboardControls,keyboardTravelTarget} from './keyboard-navigation.mjs?v=79';
 import {outsideParkedCar,recoilTarget} from './road-traffic.mjs?v=58';
 import {resolveMonkeyCollisions,resolveWalkerCollisions} from './world-colliders.mjs?v=62';
 import {WalkingVisitor} from './walking-visitor.mjs?v=72';
@@ -443,7 +443,7 @@ function updateFood(now) {
   $('#heldFoodName').textContent=held?`${held.hand==='left'?'左':'右'}手 · ${itemName(held.type)}`:'空手';
   const pad=state.inputMode==='gamepad',itemKey=pad?'A':'F';
   const dropHint=camera?'左右区各张开一手并停稳可放下':pad?'按 B 可放下':'按 R 可放下';
-  let hint=camera?'靠近游客或地上的物品':pad?'推左摇杆靠近游客或物品':'用方向键靠近游客或地上的物品';
+  let hint=camera?'靠近游客或地上的物品':pad?'推左摇杆靠近游客或物品':'用 WASD 靠近游客或地上的物品';
   if(carryingProperty)hint=`${itemName(held.type)}在手中 · ${dropHint}`;
   else if(shouldVibrate(held))hint=`不喜欢的食物 · ${dropHint}`;
   else if(held)hint=camera?'双手握拳靠近嘴部吃掉':'按 '+itemKey+' 吃掉';
@@ -1262,10 +1262,14 @@ function animationFrame(now) {
 const frameWatchdog=setInterval(()=>{
   const now=performance.now();if(now-lastAnimationAt>180)runFrame(now);
 },50);
-function keyToControl(event) {
-  const keys={Shift:'run',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'approach',ArrowDown:'retreat',a:'leftRaise',d:'rightRaise',q:'leftReach',e:'rightReach',w:'bothRaise',c:'crouch',s:'still',z:'leftBend',x:'rightBend',t:'spread',b:'bow',j:'turnLeft',l:'turnRight'};
-  return event.code==='Space'?'reach':keys[event.key]||keys[event.key.toLowerCase()]||null;
-}
+const keyboardBindings={
+  KeyW:'approach', KeyS:'retreat', KeyA:'left', KeyD:'right',
+  ArrowUp:'approach', ArrowDown:'retreat', ArrowLeft:'left', ArrowRight:'right',
+  ShiftLeft:'run', ShiftRight:'run', Space:'reach',
+  KeyU:'leftRaise', KeyO:'rightRaise', KeyI:'bothRaise', KeyK:'still',
+  KeyQ:'leftReach', KeyE:'rightReach', KeyC:'crouch', KeyZ:'leftBend', KeyX:'rightBend',
+  KeyT:'spread', KeyB:'bow', KeyJ:'turnLeft', KeyL:'turnRight',
+};
 $('#optionalWatch').addEventListener('click',chooseWatch);
 $('#skipWatch').addEventListener('click',skipWatch);
 $('#gamepadChoice').addEventListener('click',openPadSetup);
@@ -1376,12 +1380,12 @@ for(const button of $$('#manualControls button[data-control]')) {
   const release=()=>{state.keys.release(button.dataset.control);button.classList.remove('pressed');};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 }
-window.addEventListener('keydown',event=>{if(state.inputMode!=='keyboard'||state.mode!=='monkey'||(event.target instanceof Element&&(event.target.matches('input,textarea,select')||event.target.isContentEditable)))return;const control=keyToControl(event);if(!control||(event.code==='Space'&&event.target.closest?.('button,a,summary')))return;event.preventDefault();state.keys.press(control);});
+window.addEventListener('keydown',event=>{if(state.inputMode!=='keyboard'||state.mode!=='monkey'||(event.target instanceof Element&&(event.target.matches('input,textarea,select')||event.target.isContentEditable)))return;const control=keyboardBindings[event.code];if(!control||(event.code==='Space'&&event.target.closest?.('button,a,summary')))return;event.preventDefault();state.keys.press(control,event.code);});
 window.addEventListener('keyup',event=>{
   if(event.key.toLowerCase()==='h')climbControls.set('keyboard',0,performance.now());
   if(event.key==='Shift'&&!event.shiftKey&&climbControls.sources.has('keyboard'))climbControls.set('keyboard',1,performance.now());
 });
-window.addEventListener('keyup',event=>{const control=keyToControl(event);if(control)state.keys.release(control);});
+window.addEventListener('keyup',event=>{const control=keyboardBindings[event.code];if(control)state.keys.release(control,event.code);});
 window.addEventListener('blur',()=>{state.keys.clear();releasePad();});
 $('#replayPlay').addEventListener('click',()=>{if(state.replayFinished){startReplay();return;}state.replayPlaying=!state.replayPlaying;state.lastTick=performance.now();$('#replayPlay').textContent=state.replayPlaying?'暂停':'播放';syncReplayVoice();});
 $('#replayRewind').addEventListener('click',startReplay);

@@ -11,17 +11,23 @@ export function keyboardTurnDirection(keys) {
 export class KeyboardControls {
   constructor() {
     this.held=new Set();
+    this.sources=new Map();
     this.pendingTurn=0;
   }
-  press(control) {
+  press(control,source=control) {
+    this.sources.set(source,control);
     if(this.held.has(control))return;
     const previous=keyboardTurnDirection(this.held);
     this.held.add(control);
     const direction=keyboardTurnDirection(this.held);
     if(direction!==previous)this.pendingTurn=direction;
   }
-  release(control) {this.held.delete(control);}
-  clear() {this.held.clear();this.pendingTurn=0;}
+  release(control,source=control) {
+    this.sources.delete(source);
+    for(const active of this.sources.values())if(active===control)return;
+    this.held.delete(control);
+  }
+  clear() {this.sources.clear();this.held.clear();this.pendingTurn=0;}
   frameKeys() {
     const turn=this.pendingTurn;
     this.pendingTurn=0;
