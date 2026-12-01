@@ -69,6 +69,14 @@ export function createPhone() {
   return phone;
 }
 
+export function createBottle() {
+  const bottle=new T.Group();
+  toonPart(bottle,G.cyl8,0x278d91,[0,0,0],[.079,.25,.079]);
+  toonPart(bottle,G.cyl8,0xecc66d,[0,.15,0],[.056,.05,.056]);
+  toonPart(bottle,G.cyl8,0xf5eed7,[0,-.015,0],[.082,.052,.082]);
+  return bottle;
+}
+
 export function createHat() {
   const hat = new T.Group();
   const HAT = 0xf0dfa6, RIBBON = 0x4b7a52;
@@ -154,6 +162,9 @@ export function createWalkingVisitor() {
     arms.push(arm);
   }
 
+  const bottle=createBottle();
+  bottle.position.set(.26,1.13,-.18);
+  body.add(bottle);
   const phone=createPhone();
   phone.position.set(0,-.56,.20);
   arms[0].add(phone);
@@ -203,8 +214,16 @@ export function createWalkingVisitor() {
       mesh.visible = visitor.offer === type || visitor.snack === type;
     }
     const lift=visitor.phoneLift??0;
-    phone.visible=phase==='filming'&&lift>0;
-    if(phone.visible) {
+    const filming=phase==='filming'&&lift>0;
+    const mount=filming?arms[0]:body;
+    if(phone.parent!==mount)mount.add(phone);
+    if(filming)phone.position.set(0,-.56,.20);
+    else phone.position.set(-.24,.98,.16);
+    phone.rotation.x=0;
+    phone.rotation.z=filming?0:Math.PI/2;
+    phone.visible=visitor.hasPhone!==false;
+    bottle.visible=visitor.hasBottle!==false;
+    if(filming && phone.visible) {
       arms[0].rotation.z=0;
       arms[0].rotation.x=-2.05*lift;
       phone.rotation.x=-arms[0].rotation.x;
@@ -217,5 +236,5 @@ export function createWalkingVisitor() {
     const offer = offers.find(({ mesh }) => mesh.visible);
     return root.visible && offer ? offer.mesh.getWorldPosition(new T.Vector3()) : null;
   }
-  return { root, pose, camera, hat, phone, offerPosition };
+  return { root, pose, camera, hat, phone, bottle, offerPosition };
 }

@@ -1,4 +1,4 @@
-import {FOODS,isVisitorItem} from './food.mjs?v=72';
+import {FOODS,isVisitorItem} from './food.mjs?v=80';
 import {reliablePoint} from './motion.mjs?v=8';
 export function mouthPosition(pose,aspect=4/3) {
   const a=pose?.[9],b=pose?.[10],left=pose?.[11],right=pose?.[12];

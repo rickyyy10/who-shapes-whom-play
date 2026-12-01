@@ -1,4 +1,4 @@
-import { createWalkingVisitor, createCamera, createHat, createPhone } from './visitor-model.js?v=72';
+import { createWalkingVisitor, createCamera, createHat, createBottle, createPhone } from './visitor-model.js?v=80';
 import { createCarBody } from './touring-car.js?v=55';
 import { woodland, enableWoodlandShadows } from './woodland.js?v=78';
 import { createFood } from './food-models.mjs?v=50';
@@ -56,6 +56,8 @@ function createMonkey() {
 
 function createItem(type) {
   if (type === 'hat') return createHat();
+  if (type === 'phone') return createPhone();
+  if (type === 'bottle') return createBottle();
   return type === 'camera' ? createCamera() : createFood(type);
 }
 
@@ -148,7 +150,7 @@ export class ComicWorld {
     this.car = createCar(); this.scene.add(this.car.root); this.car.root.visible = false;
     this.walker = createWalkingVisitor(); this.scene.add(this.walker.root);
     this.foodMeshes = new Map();
-    this.heldFoods = new Map(['left', 'right'].flatMap((side, index) => ['fruit', 'peanut', 'meat', 'camera', 'hat'].map(type => {
+    this.heldFoods = new Map(['left', 'right'].flatMap((side, index) => ['fruit', 'peanut', 'meat', 'camera', 'hat', 'phone', 'bottle'].map(type => {
       const food = createItem(type); food.position.set(0, -0.12, -0.09); food.visible = false;
       this.monkey.hands[index].add(food); return [`${side}:${type}`, food];
     })));
@@ -339,7 +341,7 @@ export class ComicWorld {
   }
   visitorScreenPosition(type) {
     if (!this.walker.root.visible) return null;
-    const target = type === 'hat' ? this.walker.hat : this.walker.camera;
+    const target = this.walker[type];
     const p = target.getWorldPosition(new THREE.Vector3()); p.y += type === 'hat' ? 0.34 : 0.28; p.project(this.camera);
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }

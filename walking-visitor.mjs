@@ -1,6 +1,6 @@
 import {roadX,MAP_LIMIT} from './terrain.mjs';
 const pathZ = 1.95;
-const handHeight = .86;
+import {VISITOR_ITEMS,visitorItemTypes} from './visitor-items.mjs';
 const inEncounterArea = x => x >= roadX(-MAP_LIMIT)-.03 && x <= roadX(MAP_LIMIT)+.03;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -12,7 +12,7 @@ export class WalkingVisitor {
     this.center = center;
     this.x = center-this.direction*.8;
     this.z = pathZ;
-    this.stolenItem = null;
+    this.missingItems = [];
     this.preferredGrabType = null;
     this.reachingFor = null;
     this.offer = null;
@@ -36,16 +36,28 @@ export class WalkingVisitor {
     return Math.hypot((this.x - x) * 12, this.z - z);
   }
 
-  get hasCamera() { return this.stolenItem?.type !== 'camera'; }
-  get hasHat() { return this.stolenItem?.type !== 'hat'; }
+  get stolenItem() { return this.missingItems.at(-1); }
+  hasItem(type) { return !this.missingItems.some(item=>item.type===type); }
+  get hasCamera() { return this.hasItem('camera'); }
+  get hasHat() { return this.hasItem('hat'); }
 
-  grabTarget(x, z, type = this.preferredGrabType ?? 'camera') {
-    if (this.stolenItem || !['walking', 'watching', 'filming', 'feeding', 'avoiding', 'passing'].includes(this.phase)
-        || this.distanceTo(x, z) > 1.75 || !inEncounterArea(this.x)) return null;
-    if (type === 'hat') return {id:'visitor-hat-' + this.id, type, onVisitor:true, x:this.x, z:this.z, y:1.85};
-    if (type === 'camera') return {id:'visitor-' + this.id, type, onVisitor:true, inVisitorHand:true,
-      x:this.x + .30 / 12, z:this.z + .19, y:handHeight};
+  nextGrabType(current) {
+    const start=visitorItemTypes.indexOf(current);
+    for(let step=1;step<=visitorItemTypes.length;step++) {
+      const type=visitorItemTypes[(start+step)%visitorItemTypes.length];
+      if(this.hasItem(type))return type;
+    }
     return null;
+  }
+
+  grabTarget(x,z,type) {
+    if(this.finished || this.phase==='reaching' || this.distanceTo(x,z)>1.75 || !inEncounterArea(this.x))return null;
+    const preferred=this.preferredGrabType;
+    type ??= preferred && this.hasItem(preferred) ? preferred : this.nextGrabType(preferred);
+    const anchor=VISITOR_ITEMS[type];
+    if(!anchor||!this.hasItem(type))return null;
+    return {id:type==='camera'?'visitor-'+this.id:'visitor-'+type+'-'+this.id,type,onVisitor:true,
+      x:this.x+anchor.x/12,z:this.z+anchor.z,y:anchor.y,inVisitorHand:type==='camera'};
   }
 
   beginGrab(x, z, type) {
@@ -56,6 +68,7 @@ export class WalkingVisitor {
     this.snack = null;
     this.phoneLift = 0;
     this.feedLift = 0;
+    this.offer = null;
     this.reachingFor = target;
     this.phase = 'reaching';
     return target;
@@ -67,7 +80,8 @@ export class WalkingVisitor {
     this.reachingFor = null;
     this.phase = taken ? 'startled' : 'escaping';
     if (taken) {
-      this.stolenItem = taken;
+      this.missingItems.push(taken);
+      this.preferredGrabType=this.nextGrabType(taken.type);
       this.strategy = this.random() < .32 + this.caution * .36 ? 'reclaiming' : 'offering';
     }
     this.until = now + 1500;
@@ -105,9 +119,9 @@ export class WalkingVisitor {
 
   recover(inventory, now, reward=null) {
     if (!inventory.returnVisitorItem(this.stolenItem,now,reward)) return false;
-    this.stolenItem = null;
+    this.missingItems.pop();
     this.offer = null;
-    this.phase = 'recovered';
+    this.phase = this.stolenItem ? 'following' : 'recovered';
     this.until = now+1600;
     return true;
   }
@@ -229,7 +243,7 @@ export class WalkingVisitor {
 
   update(now, seconds, context) {
     const {playerX,playerZ,gesturing}=context;
-    if (this.stolenItem) return this.updateRecovery(now,seconds,context);
+    if (this.stolenItem && this.phase!=='reaching') return this.updateRecovery(now,seconds,context);
     if(context.active!==false&&context.waving&&!this.hasFilmed&&inEncounterArea(this.x)
       &&['walking','watching','passing'].includes(this.phase)&&this.distanceTo(playerX,playerZ)<5.5)
       return this.startFilming(now);
@@ -272,7 +286,7 @@ export class WalkingVisitor {
 
   snapshot() {
     return {id:this.id, x:this.x, z:this.z, direction:this.direction, stride:this.stride, yaw:this.yaw, wave:this.wave,
-      phase:this.phase, hasCamera:this.hasCamera, hasHat:this.hasHat, offer:this.offer, snack:this.snack,
+      phase:this.phase, hasCamera:this.hasCamera, hasHat:this.hasHat, hasPhone:this.hasItem('phone'), hasBottle:this.hasItem('bottle'), offer:this.offer, snack:this.snack,
       feedLift:this.feedLift,phoneLift:this.phoneLift,wavedBack:this.wavedBack};
   }
 }

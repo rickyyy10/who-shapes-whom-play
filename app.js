@@ -5,19 +5,19 @@ import {leanAxis,roadX,worldX,onMap,ROAD_HALF_WIDTH} from './terrain.mjs';
 import {KeyboardControls,keyboardTravelTarget} from './keyboard-navigation.mjs?v=79';
 import {outsideParkedCar,recoilTarget} from './road-traffic.mjs?v=58';
 import {resolveMonkeyCollisions,resolveWalkerCollisions} from './world-colliders.mjs?v=62';
-import {WalkingVisitor} from './walking-visitor.mjs?v=72';
-import { ComicWorld } from './world.js?v=78';
+import {WalkingVisitor} from './walking-visitor.mjs?v=80';
+import { ComicWorld } from './world.js?v=80';
 import { ACTION_LABELS, ENERGY, energyAfter, energyWithFood, redIntensity, poseFromKeys, actionOf } from './mechanics.mjs?v=54';
 import { ContinuousRecording } from './recording.mjs?v=74';
 import {PoseMotion,reliablePoint,classifyArm,median,motionDifference} from './motion.mjs?v=54';
 import {headFeatures,headReference,HeadDistance} from './head-control.mjs?v=9';
 import {createPoseTracker} from './pose-tracking.mjs?v=53';
 import {CameraNavigation,FRAME_TIMEOUT_MS,pairedPalmCommand,navigationTarget} from './camera-navigation.mjs?v=76';
-import {FoodInventory, FOODS, itemName, isVisitorItem, shouldVibrate, MEAT_PENALTY, healthAfterMeat} from './food.mjs?v=78';
+import {FoodInventory, FOODS, itemName, isVisitorItem, shouldVibrate, MEAT_PENALTY, healthAfterMeat} from './food.mjs?v=80';
 import {VehicleEncounter,VEHICLE_RULES,encounterDue} from './vehicle-encounter.mjs?v=78';
 import {VehicleFoodPlan} from './vehicle-food-plan.mjs?v=33';
 import {matchHands,HAND_EDGES,FINGERS} from './hand-motion.mjs?v=52';
-import {HandFoodGesture,mouthPosition,nosePosition} from './hand-gestures.mjs?v=72';
+import {HandFoodGesture,mouthPosition,nosePosition} from './hand-gestures.mjs?v=80';
 import {WatchFeedback} from './watch-feedback.mjs?v=30';
 import {WatchPreflight} from './watch-preflight.mjs?v=20';
 import {CharacterMotion} from './character-motion.mjs?v=78';
@@ -215,7 +215,7 @@ function switchGrabTarget(now=performance.now()) {
   const visitor=state.walker;
   const current=visitor?.grabTarget(roadX(state.character.x),state.character.z);
   if(!current)return;
-  visitor.preferredGrabType=current.type==='hat'?'camera':'hat';
+  visitor.preferredGrabType=visitor.nextGrabType(current.type);
   state.foodGesture.cancel();
   markInteraction(now);
 }
@@ -351,7 +351,7 @@ function updateCharacter(now,seconds,keys) {
     if(result==='taken')padPulse('grab',now);
     const name=itemName(event.item.type);
     if(result==='taken')describeEncounter(`猴子抢到了${name}，游客愣了一下。`,now);
-    if(result==='protected')describeEncounter(event.item.type==='hat'?'游客按住帽檐，快步走开。':'游客把相机收进怀里，快步走开。',now);
+    if(result==='protected')describeEncounter(`游客护住了${name}，追上后还可以再试。`,now);
   }else if(event.kind==='trade') {
     const name=itemName(state.food.held?.type);
     const reward=state.walker?.trade(state.food,state.character.x/12+.5,state.character.z,now);
@@ -447,10 +447,10 @@ function updateFood(now) {
   if(carryingProperty)hint=`${itemName(held.type)}在手中 · ${dropHint}`;
   else if(shouldVibrate(held))hint=`不喜欢的食物 · ${dropHint}`;
   else if(held)hint=camera?'双手握拳靠近嘴部吃掉':'按 '+itemKey+' 吃掉';
-  else if(visitorItem)hint=`已选中游客的${targetName}`;
+  else if(visitorItem)hint=`游客的${targetName} · ${camera?'点「改抢」':pad?'按右摇杆':'按 V'}切换物品`;
   else if(nearby)hint=`已选中：${itemName(nearby.type)}`;
   else if(state.walker?.hasCamera && state.walker.distanceTo(roadX(state.character.x),state.character.z)<6
-    && ['walking','passing','watching','feeding'].includes(state.walker.phase))hint=camera?'举手招呼游客，靠近可抢相机或帽子':pad?'轻按 LT 或 RT 挥手招呼游客，靠近可抢相机或帽子':'按 A 或 D 招呼游客，靠近可抢相机或帽子';
+    && ['walking','passing','watching','feeding'].includes(state.walker.phase))hint=camera?'举手招呼游客，靠近可选随身物品':pad?'轻按 LT 或 RT 挥手招呼游客，靠近可选随身物品':'按 U 或 O 招呼游客，靠近可选随身物品';
   if(tradeAvailable)hint=`游客递来${itemName(state.walker.offer)}，想换回${itemName(held.type)}`;
   $('#nearFoodName').textContent=hint;
   $('#foodGestureHint').hidden=!camera;
@@ -475,9 +475,10 @@ function updateFood(now) {
   $('#foodAction').disabled=!active||busy||(carryingProperty&&!tradeAvailable)||(!held&&!nearby);
   const switchButton=$('#switchGrabTarget');
   const visitorTarget=nearby&&!busy&&state.walker?.grabTarget(roadX(state.character.x),state.character.z);
-  switchButton.hidden=!visitorTarget;
-  if(visitorTarget) {
-    switchButton.textContent='改抢'+(visitorTarget.type==='hat'?'相机':'帽子')+(pad?' · RS':camera?'':' · V');
+  const nextType=visitorTarget && state.walker.nextGrabType(visitorTarget.type);
+  switchButton.hidden=!nextType || nextType===visitorTarget.type;
+  if(!switchButton.hidden) {
+    switchButton.textContent='改抢'+itemName(nextType)+(pad?' · RS':camera?'':' · V');
     switchButton.disabled=!active;
   }
   $('#sniffFood').disabled=!active||busy||carryingProperty||!held;

@@ -7,9 +7,9 @@ export const FOODS = Object.freeze({
   peanut: {name:'花生', edible:true, preferred:true},
   meat: {name:'香肠', edible:true, preferred:false},
 });
-const visitorItemNames = {camera:'相机',hat:'帽子'};
-export const isVisitorItem = type => Object.hasOwn(visitorItemNames,type);
-export const itemName = type => isVisitorItem(type) ? visitorItemNames[type] : FOODS[type]?.name;
+import {VISITOR_ITEMS} from './visitor-items.mjs';
+export const isVisitorItem = type => Object.hasOwn(VISITOR_ITEMS,type);
+export const itemName = type => isVisitorItem(type) ? VISITOR_ITEMS[type].name : FOODS[type]?.name;
 export const shouldVibrate = item => !!item && !!FOODS[item.type] && (!FOODS[item.type].edible || !FOODS[item.type].preferred);
 export const MEAT_PENALTY = Object.freeze({damage:20,warningMs:5000});
 export const healthAfterMeat = health => Math.max(0,health-MEAT_PENALTY.damage);
