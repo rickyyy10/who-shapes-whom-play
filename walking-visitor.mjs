@@ -1,0 +1,278 @@
+import {roadX,MAP_LIMIT} from './terrain.mjs';
+const pathZ = 1.95;
+const handHeight = .86;
+const inEncounterArea = x => x >= roadX(-MAP_LIMIT)-.03 && x <= roadX(MAP_LIMIT)+.03;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export class WalkingVisitor {
+  constructor(id, random = Math.random, center = .5) {
+    this.id = id;
+    this.random = random;
+    this.direction = id % 2 ? 1 : -1;
+    this.center = center;
+    this.x = center-this.direction*.8;
+    this.z = pathZ;
+    this.stolenItem = null;
+    this.preferredGrabType = null;
+    this.reachingFor = null;
+    this.offer = null;
+    this.caution = random();
+    this.speed = .06 + random() * .018;
+    this.phase = 'walking';
+    this.stride = 0;
+    this.yaw = this.direction * Math.PI/2;
+    this.wave = 0;
+    this.wavedBack = false;
+    this.hasFilmed = false;
+    this.phoneLift = 0;
+    this.snack = null;
+    this.feedLift = 0;
+    this.throwAt = Infinity;
+    this.until = 0;
+    this.finished = false;
+  }
+
+  distanceTo(x, z) {
+    return Math.hypot((this.x - x) * 12, this.z - z);
+  }
+
+  get hasCamera() { return this.stolenItem?.type !== 'camera'; }
+  get hasHat() { return this.stolenItem?.type !== 'hat'; }
+
+  grabTarget(x, z, type = this.preferredGrabType ?? 'camera') {
+    if (this.stolenItem || !['walking', 'watching', 'filming', 'feeding', 'avoiding', 'passing'].includes(this.phase)
+        || this.distanceTo(x, z) > 1.75 || !inEncounterArea(this.x)) return null;
+    if (type === 'hat') return {id:'visitor-hat-' + this.id, type, onVisitor:true, x:this.x, z:this.z, y:1.85};
+    if (type === 'camera') return {id:'visitor-' + this.id, type, onVisitor:true, inVisitorHand:true,
+      x:this.x + .30 / 12, z:this.z + .19, y:handHeight};
+    return null;
+  }
+
+  beginGrab(x, z, type) {
+    const target = this.grabTarget(x, z, type);
+    if (!target) return null;
+    this.grabChance = clamp(.82 - .48 * this.caution + (this.phase === 'watching' ? .14 : 0)
+      - (this.phase === 'avoiding' ? .22 : 0) - .12 * this.distanceTo(x, z) / 1.75, .12, .94);
+    this.snack = null;
+    this.phoneLift = 0;
+    this.feedLift = 0;
+    this.reachingFor = target;
+    this.phase = 'reaching';
+    return target;
+  }
+
+  resolveGrab(target, inventory, hand, now) {
+    if (this.phase !== 'reaching' || target?.id !== this.reachingFor?.id || target?.type !== this.reachingFor?.type) return null;
+    const taken = this.random() < this.grabChance && inventory.takeVisitorItem(this.id, this.reachingFor, hand, now);
+    this.reachingFor = null;
+    this.phase = taken ? 'startled' : 'escaping';
+    if (taken) {
+      this.stolenItem = taken;
+      this.strategy = this.random() < .32 + this.caution * .36 ? 'reclaiming' : 'offering';
+    }
+    this.until = now + 1500;
+    return taken ? 'taken' : 'protected';
+  }
+
+  face(x, z, seconds) {
+    const heading = Math.atan2((x-this.x)*12, z-this.z);
+    const delta = Math.atan2(Math.sin(heading-this.yaw), Math.cos(heading-this.yaw));
+    this.yaw += delta*(1-Math.exp(-seconds*11));
+  }
+
+  approach(x, z, seconds, stopAt) {
+    const dx = (x-this.x)*12, dz = z-this.z;
+    const distance = Math.hypot(dx,dz);
+    this.face(x,z,seconds);
+    const step = Math.min(Math.max(0,distance-stopAt),seconds*1.6);
+    if (step>0) {
+      this.x += dx/distance*step/12;
+      this.z += dz/distance*step;
+      this.stride += step*7;
+    }
+    return distance-step;
+  }
+
+  ownsStolenItem(item) {
+    return !!this.stolenItem && item?.id===this.stolenItem.id && item.type===this.stolenItem.type && item.visitorID===this.id;
+  }
+
+  canTrade(inventory, x, z, now) {
+    return this.phase==='offering' && !!this.offer && now<this.until
+      && this.ownsStolenItem(inventory.held)
+      && this.distanceTo(x,z)<=1.25;
+  }
+
+  recover(inventory, now, reward=null) {
+    if (!inventory.returnVisitorItem(this.stolenItem,now,reward)) return false;
+    this.stolenItem = null;
+    this.offer = null;
+    this.phase = 'recovered';
+    this.until = now+1600;
+    return true;
+  }
+
+  trade(inventory, x, z, now) {
+    if (!this.canTrade(inventory,x,z,now)) return null;
+    const reward = this.offer;
+    return this.recover(inventory,now,reward) ? reward : null;
+  }
+
+  updateRecovery(now, seconds, {food,playerX,playerZ,busy,active,exchanging}) {
+    if (this.phase==='startled' && now<this.until) {
+      this.face(playerX,playerZ,seconds);
+      return null;
+    }
+    const held = this.ownsStolenItem(food.held);
+    const ground = held ? null : food.ground.find(item=>this.ownsStolenItem(item));
+    if (!held && !ground) return null;
+    if (ground) {
+      this.offer = null;
+      const distance = this.approach(ground.x,ground.z,seconds,.42);
+      if (distance>.65 || now<ground.landAt) {
+        this.phase='following';
+      } else if (this.phase!=='collecting') {
+        this.phase='collecting';
+        this.until=now+650;
+      } else if (now>=this.until && this.recover(food,now)) return 'collected';
+      return null;
+    }
+    if (this.phase==='offering' && exchanging) return null;
+    if (this.phase==='offering' && (now>=this.until || active===false)) {
+      this.offer=null;
+      this.phase='following';
+      this.strategy='reclaiming';
+    }
+    if (this.phase==='reclaiming') {
+      this.face(playerX,playerZ,seconds);
+      if (this.distanceTo(playerX,playerZ)>1.3) {
+        this.strategy='offering';
+        this.phase='following';
+        return 'missed';
+      }
+      if (now>=this.until && !busy && this.recover(food,now)) return 'reclaimed';
+      return null;
+    }
+    const distance=this.approach(playerX,playerZ,seconds,.83);
+    if (this.phase==='offering') return null;
+    this.phase='following';
+    if (distance>1.02 || busy) return null;
+    this.phase=active===false ? 'reclaiming' : this.strategy;
+    if (this.phase==='offering') {
+      this.offer=this.random()<.55?'fruit':'peanut';
+      this.until=now+8000;
+    } else this.until=now+1150;
+    return this.phase;
+  }
+
+  seesMonkey({playerX,playerZ,gesturing}) {
+    if (!inEncounterArea(this.x)) return false;
+    const ahead=(playerX-this.x)*12*this.direction;
+    const distance=this.distanceTo(playerX,playerZ);
+    if (gesturing && distance<2.65) return true;
+    return ahead>=-.7 && ahead<=1.6 && distance<4.25;
+  }
+
+  notice(now, {playerX,playerZ,gesturing}) {
+    const close=clamp(1-this.distanceTo(playerX,playerZ)/3,0,1);
+    const feedChance=.47-.28*this.caution+(gesturing ? .07 : 0);
+    const avoidChance=.12+.32*this.caution+.16*close;
+    const roll=this.random();
+    if (roll<feedChance) {
+      this.phase='feeding';
+      this.snack=this.random()<.55?'fruit':'peanut';
+      this.throwAt=now+1000;
+      return 'feeding';
+    }
+    if (roll>=1-avoidChance) {
+      this.phase='avoiding';
+      this.direction=Math.sign(this.x-playerX)||-this.direction;
+      return 'avoiding';
+    }
+    if(roll<feedChance+.10)return this.startFilming(now);
+    this.phase='watching';
+    this.until=now+4000;
+    this.wavedBack=!!gesturing;
+    return this.wavedBack?'greeted':'watching';
+  }
+
+  startFilming(now) {
+    this.phase='filming';this.hasFilmed=true;
+    this.until=now+4500;
+    return 'filming';
+  }
+
+  updateFeeding(now, seconds, {playerX,playerZ,food,active}) {
+    this.face(playerX,playerZ,seconds);
+    if (!this.snack) {
+      this.feedLift=clamp((this.throwAt+420-now)/420,0,1);
+      if (now>=this.until) this.phase='passing';
+      return null;
+    }
+    this.feedLift=clamp(1-(this.throwAt-now)/900,0,1);
+    if (now<this.throwAt) return null;
+    if (active===false || this.distanceTo(playerX,playerZ)>4.7) {
+      this.phase='passing';
+      this.snack=null;
+      this.feedLift=0;
+      return null;
+    }
+    // Release from the extended left hand. The camera stays in the right.
+    const sin=Math.sin(this.yaw), cos=Math.cos(this.yaw);
+    const origin={visitorID:this.id,fromX:this.x+(-.30*cos+.60*sin)/12,
+      fromY:1.33,fromZ:this.z+.30*sin+.60*cos,arcHeight:.65};
+    food.tossFrom(this.snack,playerX,playerZ,now,origin);
+    this.snack=null;
+    this.until=now+2600;
+    return 'fed';
+  }
+
+  update(now, seconds, context) {
+    const {playerX,playerZ,gesturing}=context;
+    if (this.stolenItem) return this.updateRecovery(now,seconds,context);
+    if(context.active!==false&&context.waving&&!this.hasFilmed&&inEncounterArea(this.x)
+      &&['walking','watching','passing'].includes(this.phase)&&this.distanceTo(playerX,playerZ)<5.5)
+      return this.startFilming(now);
+    if(this.phase==='filming') {
+      this.face(playerX,playerZ,seconds);
+      const remaining=this.until-now;
+      this.phoneLift=clamp(Math.min(4500-remaining,remaining)/550,0,1);
+      if(remaining>0)return null;
+      this.phase='passing';
+    }
+    if (this.phase==='walking' && context.active!==false && this.seesMonkey(context))
+      return this.notice(now,context);
+    if (this.phase==='feeding') return this.updateFeeding(now,seconds,context);
+    if (this.phase==='watching') {
+      this.face(playerX,playerZ,seconds);
+      if (now>=this.until) this.phase='passing';
+      else if (gesturing && !this.wavedBack && this.distanceTo(playerX,playerZ)<2.65) {
+        this.wavedBack=true;
+        return 'greeted';
+      }
+      this.wave=this.wavedBack?Math.sin((this.until-now)*.006):0;
+      if (this.phase==='watching') return null;
+    }
+    if (this.phase==='recovered' && now>=this.until) this.phase='escaping';
+    const pace = {walking:1, passing:1, avoiding:1.85, escaping:1.85}[this.phase] ?? 0;
+    const heading=this.phase==='reaching'?0:this.direction*Math.PI/2;
+    const turn=heading-this.yaw;
+    this.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-Math.max(0,seconds)*11));
+    const step = Math.max(0, seconds) * this.speed * pace;
+    if (this.phase==='escaping' && Math.abs(this.z-pathZ)>.05) {
+      this.approach(this.x+this.direction*.05,pathZ,seconds,0);
+      return null;
+    }
+    this.x += this.direction * step;
+    this.stride += step * 12 * 7;
+    this.finished = (this.x-this.center)*this.direction>1 && (this.x-playerX)*this.direction>.75
+      || this.direction*(this.x-.5)>((MAP_LIMIT+12)/12);
+    return null;
+  }
+
+  snapshot() {
+    return {id:this.id, x:this.x, z:this.z, direction:this.direction, stride:this.stride, yaw:this.yaw, wave:this.wave,
+      phase:this.phase, hasCamera:this.hasCamera, hasHat:this.hasHat, offer:this.offer, snack:this.snack,
+      feedLift:this.feedLift,phoneLift:this.phoneLift,wavedBack:this.wavedBack};
+  }
+}

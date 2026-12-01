@@ -1,176 +1,160 @@
 import * as T from './vendor/three.module.js';
+import { G, glintMat, outlineMat, toon, toonPart } from './toon-style.js';
 
-// Roadside estate car. Local -X is the nose and +Z is the open passenger window.
+// Cute rounded Zelda / Ghibli style retro safari minivan.
+// Local -X is the nose (-1.72..+1.72) and +Z is the open passenger window.
+function roundedRectShape(len, wid, r) {
+  const x = len / 2, y = wid / 2, s = new T.Shape();
+  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r);
+  s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y);
+  s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
+  return s;
+}
+
 export function createCarBody() {
   const root = new T.Group();
-  const lacquer = new T.MeshStandardMaterial({color:0x889078,roughness:.63,metalness:.13});
-  const roofPaint = new T.MeshStandardMaterial({color:0xbab69e,roughness:.73,metalness:.06});
-  const brush = new T.TextureLoader().load(new URL('./textures/brushwork.webp',import.meta.url).href);
-  brush.wrapS = brush.wrapT = T.RepeatWrapping;
-  brush.anisotropy = 4;
-  for (const paint of [lacquer,roofPaint]) {
-    paint.onBeforeCompile = shader => {
-      shader.uniforms.paintBrush = {value:brush};
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>','#include <common>\nvarying vec3 vEnamel;')
-        .replace('#include <begin_vertex>','#include <begin_vertex>\nvEnamel = position;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>','#include <common>\nvarying vec3 vEnamel; uniform sampler2D paintBrush;')
-        .replace('#include <color_fragment>',`#include <color_fragment>
-          vec2 uvPaint = vec2(vEnamel.x + .21*vEnamel.z, vEnamel.y + .79*vEnamel.z);
-          float mark = texture2D(paintBrush, uvPaint*.73).r - .5;
-          diffuseColor.rgb *= vec3(1.) + mark*vec3(.33,.29,.24);`);
-    };
-  }
-  const surface = (color,roughness=.76,metalness=0) => new T.MeshStandardMaterial({color,roughness,metalness});
-  const rubber = surface(0x3b3c36);
-  const metal = surface(0xa7a698,.45,.31);
-  const interior = surface(0x514d41);
-  const leather = surface(0x7d7159);
-  const seam = surface(0x585e50);
-  const headlamp = surface(0xe0d4aa,.32);
-  const taillamp = surface(0x956451,.4);
-  const glass = surface(0x718783,.36,.13);
-  glass.side = T.DoubleSide;
-  const scenery = new T.TextureLoader().load(new URL('./textures/mountain-light.webp',import.meta.url).href);
-  scenery.colorSpace = T.SRGBColorSpace;
-  scenery.wrapS = T.MirroredRepeatWrapping;
-  glass.onBeforeCompile = shader => {
-    shader.uniforms.scenery = {value:scenery};
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>','#include <common>\nuniform sampler2D scenery;')
-      .replace('#include <opaque_fragment>',`vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-        vec2 landscapeUV = vec2(atan(reflected.z,reflected.x)/PI+.5, clamp(.3+.46*reflected.y, .04,.94));
-        vec3 landscape = texture2D(scenery,landscapeUV).rgb * vec3(.76,.88,.89);
-        outgoingLight = mix(outgoingLight,landscape,.36);
-        #include <opaque_fragment>`);
-  };
+  const ownedGeos = [];
+  const CREAM = 0xfaf5e6, CORAL = 0xdf6856, ROOF = 0xfffcf2, GLASS = 0x537f96, CABIN = 0x28353c;
+  const SEAT = 0xb88b62, TRIM = 0x363938, METAL = 0xd6d2c4, HEADLAMP = 0xfff4bc;
 
-  function mesh(geometry, material, x=0, y=0, z=0, parent=root) {
-    const part = new T.Mesh(geometry,material);
-    part.position.set(x,y,z);
-    part.receiveShadow = true;
-    parent.add(part);
-    return part;
-  }
-  function rod(a,b,r,material) {
-    const start=new T.Vector3(...a), end=new T.Vector3(...b);
-    const delta=end.clone().sub(start);
-    const part=mesh(new T.CylinderGeometry(r,r,delta.length(),8),material);
-    part.position.copy(start.addScaledVector(delta,.5));
-    part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
-    return part;
-  }
-  function extrude(path,depth,bevel,material,x,y,z) {
-    return mesh(new T.ExtrudeGeometry(path,{depth,bevelEnabled:true,bevelSize:bevel,
-      bevelThickness:bevel,bevelSegments:4,curveSegments:12}),material,x,y,z);
-  }
-  function roundedRect(length,width,r) {
-    const x=length/2,y=width/2,s=new T.Shape();
-    s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.quadraticCurveTo(x,-y,x,-y+r);
-    s.lineTo(x,y-r);s.quadraticCurveTo(x,y,x-r,y);s.lineTo(-x+r,y);
-    s.quadraticCurveTo(-x,y,-x,y-r);s.lineTo(-x,-y+r);s.quadraticCurveTo(-x,-y,-x+r,-y);
-    return s;
-  }
+  const taillampMat = toon(0xc94a3e, { rim: 0.14 });
 
-  // Both wheel arches are openings in the body silhouette.
-  const body = new T.Shape();
-  body.moveTo(-1.64,.36);body.quadraticCurveTo(-1.74,.4,-1.70,.62);
-  body.quadraticCurveTo(-1.68,.76,-1.46,.80);body.quadraticCurveTo(-1.16,.84,-.90,.84);
-  body.quadraticCurveTo(.15,.88,1.41,.85);body.quadraticCurveTo(1.62,.85,1.66,.70);
-  body.lineTo(1.66,.48);body.quadraticCurveTo(1.65,.35,1.52,.35);
-  for (const axle of [1.06,-1.06]) {
-    body.lineTo(axle+.378,.35);
-    body.absarc(axle,.35,.378,0,Math.PI,false);
-  }
-  body.closePath();
-  const shell=extrude(body,1.28,.045,lacquer,0,0,-.64);
-  shell.castShadow=true;
-
-  const roof=extrude(roundedRect(1.89,1.06,.15),.025,.054,roofPaint,.29,1.39,0);
-  roof.rotation.x=-Math.PI/2;
-  roof.castShadow=true;
-
-  // Slight curvature in each end window softens its reflection against the roof.
-  function windscreen(base,top,bulge) {
-    const pts=[],indices=[];
-    for(let i=0;i<=8;i++){
-      const t=i/8*2-1,curve=bulge*(1-t*t);
-      pts.push(base+curve,.855,.628*t,top+curve*.55,1.377,.516*t);
-      if(i){const k=i*2;indices.push(k-2,k-1,k,k,k-1,k+1);}
+  function addBevelPart(geo, color, pos, rot = [0, 0, 0], outline = 0.022, rim = 0.24) {
+    ownedGeos.push(geo);
+    const m = new T.Mesh(geo, toon(color, { rim }));
+    m.position.set(...pos); m.rotation.set(...rot);
+    m.castShadow = true; m.receiveShadow = true;
+    if (outline > 0) {
+      const o = new T.Mesh(geo, outlineMat);
+      o.scale.set(1 + outline * 0.55, 1 + outline, 1 + outline);
+      m.add(o);
     }
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
-    g.setIndex(indices);g.computeVertexNormals();mesh(g,glass);
+    root.add(m);
+    return m;
   }
-  windscreen(-1.00,-.60,-.047);
-  windscreen(1.52,1.19,.039);
 
-  const wheels=[];
-  const tireProfile=[[.155,-.073],[.235,-.088],[.288,-.078],[.315,-.050],
-    [.318,.045],[.295,.076],[.225,.09],[.155,.074],[.155,-.073]].map(([r,z])=>new T.Vector2(r,z));
-  const tire=new T.LatheGeometry(tireProfile,36);
-  const rim=new T.CylinderGeometry(.183,.183,.032,32);
-  const hub=new T.SphereGeometry(1,20,12);
-  const slot=new T.CylinderGeometry(.024,.024,.007,10);
-  const seatBack=roundedRect(.17,.38,.065);
-  for(const sign of [-1,1]){
-    const z=(width)=>sign*width;
-    // Low roof rails stay inside the drip edge and follow the long roofline.
-    for (const x of [-.36,.91]) rod([x,1.458,z(.403)],[x,1.50,z(.403)],.021,seam);
-    rod([-.40,1.50,z(.403)],[.95,1.50,z(.403)],.015,metal);
-    // Sloping pillars frame an open front window. The visitor and phone are animated separately.
-    for(const [lower,upper,r,mat] of [[-1.00,-.60,.032,lacquer],[.18,.19,.034,seam],[1.52,1.19,.045,lacquer]]) {
-      rod([lower,.846,z(.63)],[upper,1.38,z(.523)],r,mat);
-    }
-    const side=new T.BufferGeometry();
-    side.setAttribute('position',new T.Float32BufferAttribute([
-      .21,.864,z(.634),1.48,.854,z(.634),1.17,1.366,z(.523),.22,1.366,z(.523)],3));
-    side.setIndex([0,1,2,0,2,3]);side.computeVertexNormals();mesh(side,glass);
-    rod([.89,.856,z(.636)],[.85,1.368,z(.524)],.014,metal);
-    rod([-.97,.86,z(.646)],[1.49,.86,z(.646)],.013,metal);
-    rod([.17,.817,z(.686)],[.13,.401,z(.686)],.005,seam);
-    for(const x of [-.02,.89])rod([x-.057,.771,z(.697)],[x+.057,.771,z(.697)],.013,metal);
-    for (const x of [-.13,.80]) {
-      const seat=extrude(seatBack,.30,.037,leather,x,.93,z(.32)-.15);
-      seat.rotation.z=-.14;
-    }
+  // 1) Sculpted rounded minivan lower silhouette with wheel-arch cutouts (x in [-1.68, +1.68], z in [-0.66, +0.66])
+  const sideShape = new T.Shape();
+  sideShape.moveTo(-1.62, 0.34);
+  sideShape.quadraticCurveTo(-1.72, 0.38, -1.70, 0.64);
+  sideShape.quadraticCurveTo(-1.66, 0.84, -1.36, 0.87);
+  sideShape.lineTo(1.42, 0.87);
+  sideShape.quadraticCurveTo(1.66, 0.86, 1.68, 0.66);
+  sideShape.lineTo(1.68, 0.42);
+  sideShape.quadraticCurveTo(1.66, 0.34, 1.52, 0.34);
+  for (const axle of [1.06, -1.06]) {
+    sideShape.lineTo(axle + 0.37, 0.34);
+    sideShape.absarc(axle, 0.34, 0.37, 0, Math.PI, false);
+  }
+  sideShape.closePath();
+  const hullGeo = new T.ExtrudeGeometry(sideShape, {
+    depth: 1.24, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.055, bevelSegments: 4, curveSegments: 14,
+  });
+  hullGeo.translate(0, 0, -0.62);
+  addBevelPart(hullGeo, CREAM, [0, 0, 0], [0, 0, 0], 0.024, 0.25);
 
-    for(const x of [-1.06,1.06]){
-      const wheel=new T.Group();wheel.position.set(x,.329,z(.648));root.add(wheel);wheels.push(wheel);
-      const tread=mesh(tire,rubber,0,0,0,wheel);tread.rotation.x=Math.PI/2;tread.castShadow=true;
-      mesh(rim,metal,0,0,z(.078),wheel).rotation.x=Math.PI/2;
-      mesh(hub,metal,0,0,z(.1),wheel).scale.set(.097,.097,.03);
-      for(let n=0;n<6;n++){
-        const a=n*Math.PI/3;
-        mesh(slot,seam,.135*Math.cos(a),.135*Math.sin(a),z(.096),wheel).rotation.x=Math.PI/2;
-      }
+  // Warm coral-red retro beltline band wrapping around the rounded body
+  const beltGeo = new T.ExtrudeGeometry(roundedRectShape(3.42, 1.33, 0.22), {
+    depth: 0.13, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2,
+  });
+  beltGeo.rotateX(Math.PI / 2);
+  addBevelPart(beltGeo, CORAL, [-0.01, 0.77, 0], [0, 0, 0], 0, 0.2);
+
+  // Plump rounded roof cap + cute luggage rack & little travel pack on top
+  const roofGeo = new T.ExtrudeGeometry(roundedRectShape(2.26, 1.12, 0.24), {
+    depth: 0.09, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.055, bevelSegments: 4,
+  });
+  roofGeo.rotateX(Math.PI / 2);
+  addBevelPart(roofGeo, ROOF, [0.22, 1.44, 0], [0, 0, 0], 0.025, 0.26);
+
+  for (const sz of [-1, 1]) {
+    toonPart(root, G.cyl8, METAL, [0.28, 1.51, sz * 0.42], [0.022, 1.55, 0.022], [0, 0, Math.PI / 2], 0.04, 0.18);
+    for (const rx of [-0.35, 0.9]) {
+      toonPart(root, G.cyl8, TRIM, [rx, 1.48, sz * 0.42], [0.02, 0.06, 0.02], [0, 0, 0], 0, 0.1);
     }
-    const lamp=mesh(hub,headlamp,-1.71,.64,z(.46));lamp.scale.set(.037,.09,.134);
-    const rear=extrude(roundedRect(.205,.095,.035),.026,.009,taillamp,1.697,.67,z(.505));
-    rear.rotation.y=Math.PI/2;
-    const mirror=mesh(hub,lacquer,-.78,.94,z(.73));mirror.scale.set(.072,.052,.086);
-    rod([-.76,.88,z(.625)],[-.78,.935,z(.727)],.017,seam);
   }
-  const grille=extrude(roundedRect(.69,.129,.055),.018,.01,interior,-1.714,.58,0);
-  grille.rotation.y=-Math.PI/2;
-  for (const y of [.555,.598]) rod([-1.736,y,-.29],[-1.736,y,.29],.008,metal);
-  const rearPlate=extrude(roundedRect(.34,.088,.012),.012,.003,roofPaint,1.707,.574,0);
-  rearPlate.rotation.y=Math.PI/2;
-  for (const x of [-1.723,1.693]) {
-    const bumper=extrude(roundedRect(1.26,.072,.032),.046,.018,metal,x,.411,0);
-    bumper.rotation.y=x<0?-Math.PI/2:Math.PI/2;
+  // Cute olive travel bag strapped on the rear roof rack
+  toonPart(root, G.ico2, 0x6b945e, [0.62, 1.55, -0.08], [0.32, 0.11, 0.26], [0, 0.12, 0], 0.045, 0.22);
+  toonPart(root, G.box, 0xb88456, [0.62, 1.56, -0.08], [0.06, 0.23, 0.54], [0, 0.12, 0], 0, 0.14);
+
+  // Cozy interior floor/dashboard & two rounded tan seats (visible through the open +Z passenger window!)
+  toonPart(root, G.box, CABIN, [0.15, 0.72, 0], [2.35, 0.32, 1.14], [0, 0, 0], 0, 0);
+  for (const sx of [-0.28, 0.72]) {
+    for (const sz of [-0.3, 0.3]) {
+      toonPart(root, G.ico2, SEAT, [sx, 1.02, sz], [0.11, 0.24, 0.21], [0, 0, -0.14], 0.03, 0.16);
+      toonPart(root, G.ico2, SEAT, [sx, 1.27, sz], [0.065, 0.075, 0.12], [0, 0, 0], 0.03, 0.16);
+    }
   }
+
+  // Rounded pillars & cel-shaded windows (+Z front passenger window x in [-0.95, +0.20] stays wide open!)
+  toonPart(root, G.box, GLASS, [-0.99, 1.13, 0], [0.045, 0.56, 1.12], [0, 0, -0.44], 0, 0.4);
+  toonPart(root, G.box, 0xa8d8ec, [-1.01, 1.16, -0.22], [0.05, 0.42, 0.12], [0, 0, -0.44], 0, 0);
+  toonPart(root, G.box, GLASS, [1.44, 1.13, 0], [0.045, 0.54, 1.08], [0, 0, 0.3], 0, 0.4);
+
+  for (const sz of [-1, 1]) {
+    for (const [px, tilt, rad] of [[-0.99, -0.44, 0.048], [0.2, 0, 0.046], [1.44, 0.3, 0.052]]) {
+      toonPart(root, G.cyl8, CREAM, [px, 1.13, sz * 0.59], [rad, 0.58, rad], [0, 0, tilt], 0.04, 0.22);
+    }
+    // Rear side window
+    toonPart(root, G.box, GLASS, [0.82, 1.13, sz * 0.595], [1.14, 0.48, 0.03], [0, 0, 0], 0, 0.4);
+    // Cute round ear-like wing mirrors!
+    toonPart(root, G.cyl8, TRIM, [-0.82, 0.9, sz * 0.66], [0.016, 0.11, 0.016], [-sz * 0.55, 0, 0], 0, 0.1);
+    toonPart(root, G.smooth, CORAL, [-0.82, 0.94, sz * 0.74], [0.068, 0.082, 0.055], [0, 0, 0], 0.06, 0.24);
+    // Door handles
+    toonPart(root, G.cyl8, METAL, [0.02, 0.77, sz * 0.68], [0.018, 0.11, 0.018], [0, 0, Math.PI / 2], 0, 0.15);
+    toonPart(root, G.cyl8, METAL, [0.78, 0.77, sz * 0.68], [0.018, 0.11, 0.018], [0, 0, Math.PI / 2], 0, 0.15);
+
+    // Big cute round bug-eye headlamps (-X) with bezel + glint!
+    toonPart(root, G.cyl8, METAL, [-1.72, 0.61, sz * 0.45], [0.125, 0.045, 0.125], [0, 0, Math.PI / 2], 0.05, 0.2);
+    toonPart(root, G.cyl8, HEADLAMP, [-1.745, 0.61, sz * 0.45], [0.098, 0.022, 0.098], [0, 0, Math.PI / 2], 0, 0);
+    const hg = new T.Mesh(G.smooth, glintMat);
+    hg.position.set(-1.76, 0.64, sz * 0.45 - 0.025); hg.scale.set(0.022, 0.022, 0.01); root.add(hg);
+
+    // Rounded capsule taillamps (+X, brake-emissive)
+    const tl = new T.Mesh(G.smooth, taillampMat);
+    tl.position.set(1.72, 0.63, sz * 0.48);
+    tl.scale.set(0.045, 0.105, 0.085);
+    const tlo = new T.Mesh(G.smooth, outlineMat); tlo.scale.setScalar(1.08); tl.add(tlo);
+    root.add(tl);
+  }
+  // Driver-side (-Z) front window is closed glass; passenger-side (+Z) stays open!
+  toonPart(root, G.box, GLASS, [-0.38, 1.13, -0.595], [1.06, 0.48, 0.03], [0, 0, 0], 0, 0.4);
+
+  // Cute smiling front grille & chubby rounded bumpers
+  toonPart(root, G.cyl8, TRIM, [-1.73, 0.55, 0], [0.065, 0.52, 0.04], [Math.PI / 2, 0, 0], 0.04, 0.12);
+  for (const sx of [-1.73, 1.71]) {
+    toonPart(root, G.cyl8, METAL, [sx, 0.39, 0], [0.055, 1.24, 0.065], [Math.PI / 2, 0, 0], 0.045, 0.2);
+  }
+
+  // 4 chunky rounded low-poly wheels with cream retro hubcaps (radius 0.318 matches roll(worldX))
+  const wheels = [];
+  const torusTire = new T.TorusGeometry(0.225, 0.095, 10, 18);
+  ownedGeos.push(torusTire);
+  for (const x of [-1.06, 1.06]) {
+    for (const sz of [-1, 1]) {
+      const wheel = new T.Group();
+      wheel.position.set(x, 0.32, sz * 0.62);
+      root.add(wheel);
+      toonPart(wheel, torusTire, TRIM, [0, 0, 0], [1, 1, 1.15], [0, 0, 0], 0.04, 0.14);
+      toonPart(wheel, G.cyl8, CREAM, [0, 0, sz * 0.02], [0.175, 0.14, 0.175], [Math.PI / 2, 0, 0], 0.04, 0.2);
+      toonPart(wheel, G.smooth, CORAL, [0, 0, sz * 0.095], [0.075, 0.075, 0.035], [0, 0, 0], 0, 0.2);
+      // Two cross bars so wheel rolling is clearly visible
+      toonPart(wheel, G.box, METAL, [0, 0, sz * 0.09], [0.26, 0.036, 0.018], [0, 0, 0], 0, 0);
+      wheels.push(wheel);
+    }
+  }
+
   return {
     root,
-    // Derive rotation from vehicle position so a stopped car always has still wheels.
-    roll(worldX) {for(const wheel of wheels)wheel.rotation.z=-worldX/.318;},
+    setBraking(active) {
+      taillampMat.emissive.setHex(active ? 0xff2814 : 0x000000);
+    },
+    roll(worldX) {
+      for (const wheel of wheels) wheel.rotation.z = -worldX / 0.318;
+    },
     dispose() {
-      const geometries=new Set(), materials=new Set();
-      root.traverse(part=>{if(part.isMesh){geometries.add(part.geometry);materials.add(part.material);}});
-      for(const g of geometries)g.dispose();
-      for(const m of materials)m.dispose();
-      brush.dispose();
-      scenery.dispose();
+      taillampMat.dispose();
+      for (const g of ownedGeos) g.dispose();
     },
   };
 }

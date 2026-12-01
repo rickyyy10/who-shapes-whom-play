@@ -2,26 +2,42 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="谁在塑造谁 油画质感的三维体感交互原型" />
-  <meta name="theme-color" content="#303329" /><title>谁在塑造谁</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239e7856'/%3E%3Ccircle cx='32' cy='34' r='20' fill='%23e5a18c'/%3E%3Ccircle cx='24' cy='29' r='3' fill='%23263c37'/%3E%3Ccircle cx='40' cy='29' r='3' fill='%23263c37'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=39" />
-  <link rel="stylesheet" href="./entry.css?v=39" />
+  <meta name="description" content="谁在塑造谁 塞尔达风低多边形三维体感交互原型" />
+  <meta name="theme-color" content="#5aa6dd" /><title>谁在塑造谁</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23a87a53'/%3E%3Ccircle cx='32' cy='34' r='20' fill='%23f7b9a4'/%3E%3Ccircle cx='24' cy='29' r='3.5' fill='%23241814'/%3E%3Ccircle cx='40' cy='29' r='3.5' fill='%23241814'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=63" />
+  <link rel="stylesheet" href="./entry.css?v=73" />
 </head>
 <body>
   <section id="entryScreen" class="entry-screen" aria-label="游戏入口">
+    <div class="entry-backdrop" aria-hidden="true">
+      <canvas id="titleCanvas" class="title-canvas"></canvas>
+      <div class="entry-atmosphere"></div>
+    </div>
+    <div class="entry-frame" aria-hidden="true">
+      <span class="frame-corner tl"></span><span class="frame-corner tr"></span>
+      <span class="frame-corner bl"></span><span class="frame-corner br"></span>
+      <span class="frame-tick top"></span><span class="frame-tick bottom"></span>
+    </div>
     <div id="titleView" class="title-view">
-      <div class="masthead">
-        <div class="title-ornament" aria-hidden="true"><i></i></div>
-        <h1>谁在塑造谁</h1>
+      <h1 class="masthead">谁在塑造谁</h1>
+      <div class="title-cta-wrap">
+        <button id="beginGame" class="begin-game" type="button">
+          <b class="btn-gem left" aria-hidden="true"></b>
+          <span class="begin-label">开始游戏</span>
+          <i class="begin-arrow" aria-hidden="true"></i>
+          <b class="btn-gem right" aria-hidden="true"></b>
+        </button>
       </div>
-      <button id="beginGame" class="begin-game" type="button"><span>开始游戏</span><i aria-hidden="true"></i></button>
-      <footer class="title-footer"><button id="titleFullscreen" type="button" hidden><i aria-hidden="true"></i><span>全屏</span></button></footer>
+      <footer class="title-footer">
+        <p class="title-meta"><span>双掌体感</span><i></i><span>手柄与键盘</span><i></i><span>双重视角回放</span></p>
+        <button id="titleFullscreen" type="button" hidden><i aria-hidden="true"></i><span>全屏</span></button>
+      </footer>
     </div>
     <div id="setupView" class="setup-view" hidden>
       <a class="back-title" href="./"><span aria-hidden="true">←</span> 返回标题</a>
       <section class="setup-sheet">
-        <div id="watchPreflight" aria-labelledby="watchPreflightTitle">
+        <div id="watchPreflight" hidden aria-labelledby="watchPreflightTitle">
           <h2 id="watchPreflightTitle" tabindex="-1">配对 <span lang="en">Apple Watch</span></h2>
           <ol class="pair-steps">
             <li><span>连接手表</span><strong id="watchCheckDevice">正在连接 Mac 服务</strong></li>
@@ -33,14 +49,48 @@
             <button id="watchConfirmButton" class="entry-primary" type="button" hidden>我收到了震动</button>
             <button id="watchTestButton" class="entry-primary" type="button" disabled>发送测试震动</button>
           </div>
-          <div class="setup-links"><a href="/" target="_blank" rel="noopener">打开联动测试台 ↗</a><a href="?mode=keyboard-test">纯键盘测试</a></div>
+          <div class="setup-links"><a href="/" target="_blank" rel="noopener">打开联动测试台 ↗</a><a href="?mode=keyboard-test">纯键盘测试</a><button id="skipWatch" type="button">跳过配对</button></div>
         </div>
         <div id="inputStep" hidden>
           <h2 tabindex="-1">选择操作方式</h2>
           <p class="setup-detail">选择你想怎样控制猕猴。</p>
-          <button id="cameraStartButton" class="input-choice" type="button" disabled><strong>体感游玩</strong><span>打开摄像头，用身体和双手行动。</span></button>
-          <button id="keyboardStartButton" class="input-choice" type="button" disabled><strong>键盘游玩</strong><span>用方向键移动，用动作键举手、拾取和进食。</span></button>
+          <button id="gamepadChoice" class="input-choice" type="button"><strong>手柄游玩</strong><span>Xbox 左摇杆移动，右摇杆环视，手柄震动提示物品和碰撞。</span></button>
+          <button id="cameraStartButton" class="input-choice" type="button" disabled><strong>体感游玩</strong><span>坐着张开双掌。左＋中左转，中＋中前进，中＋右右转。左右各一掌，上下摆动可攀爬。</span></button>
+          <button id="keyboardStartButton" class="input-choice" type="button" disabled><strong>键盘游玩</strong><span>↑ 前进，↓ 后退，← → 转向。轻点微调，按住连续转。</span></button>
         </div>
+        <button id="optionalWatch" class="text-button" type="button" hidden>为体感或键盘配对 Apple Watch</button>
+        <section id="gamepadStep" aria-labelledby="padTitle" hidden>
+          <div class="pad-cover" aria-hidden="true">
+            <img src="./textures/controller-field-guide.webp" alt="" loading="lazy" width="640" height="960">
+            <span class="pad-wordmark">谁在塑造谁</span>
+          </div>
+          <div class="pad-console">
+            <button id="padBack" class="pad-back" type="button"><span aria-hidden="true">←</span> 操作方式 <kbd>B</kbd></button>
+            <div class="pad-intro">
+              <div class="pad-indicator" id="padDevice" role="status" data-ready="false">等待连接</div>
+              <h2 id="padTitle" tabindex="-1">连接 Xbox 手柄</h2>
+              <p id="padHelp">连接手柄，点一下页面，再按 A 并松开。</p>
+            </div>
+            <div class="pad-actions">
+              <button id="padStart" type="button" disabled><kbd>A</kbd> 开始游玩</button>
+              <button id="padTest" type="button" disabled><kbd>Y</kbd> 测试震动</button>
+            </div>
+            <p class="pad-feedback" id="padMotorState"></p>
+            <a id="wiredPadLink" class="pad-wired" href="http://127.0.0.1:8793/?mode=gamepad&amp;v=78" hidden>打开 Mac 有线震动版 ↗</a>
+            <p id="padTestStatus" class="pad-receipt" role="status"></p>
+            <details class="pad-guide">
+              <summary>手柄操作指南</summary>
+              <dl>
+                <div><dt>左 / 右摇杆</dt><dd>移动 / 环视</dd></div>
+                <div><dt>LT / RT</dt><dd>轻按松开挥左手 / 右手，按住 RT 奔跑</dd></div>
+                <div><dt>Y</dt><dd>靠近物体进入攀爬，左摇杆上下爬，回中悬停。到顶或落地自动退出，走出顶面边缘即可跳下。</dd></div>
+                <div><dt>按下右摇杆</dt><dd>靠近步行游客时切换相机或帽子，按 A 抢取</dd></div>
+                <div><dt>A / X / B</dt><dd>互动物品 / 闻食物 / 放下</dd></div>
+                <div><dt>LB / RB</dt><dd>举左手 / 右手</dd></div>
+              </dl>
+            </details>
+          </div>
+        </section>
         <div id="calibrationStep" hidden>
           <h2 tabindex="-1">体感校准</h2>
           <div id="cameraPreviewSlot"></div>
@@ -56,12 +106,16 @@
   <div id="foodWarningScreen" class="food-warning-screen" hidden aria-hidden="true"></div>
   <main id="app" class="app-shell" hidden tabindex="-1" aria-label="猕猴游玩">
     <div class="scene-panel">
-      <canvas id="sceneCanvas" aria-label="道路与猕猴场景"></canvas>
+      <canvas id="sceneCanvas" aria-label="道路与猕猴场景，右键拖动转身，左键拖动环视" title="右键左右拖动转身，左键拖动环视"></canvas>
       <div id="foodWarning" class="food-warning" role="alert" hidden><strong>这个不能吃！</strong><span id="foodWarningDetail">吃下香肠 · 体力 −20</span><small id="foodWarningCountdown" aria-hidden="true"></small></div>
       <div id="foodTarget" class="food-target" hidden><strong id="foodTargetName"></strong><span id="foodTargetAction"></span><i aria-hidden="true"></i></div>
       <p id="sceneError" class="scene-error" role="alert" hidden></p>
       <video id="cameraVideo" playsinline muted aria-label="摄像头画面"></video>
       <canvas id="poseOverlay" aria-label="身体关键点识别"></canvas>
+      <div id="cameraControls" class="camera-controls" hidden>
+        <p id="navigationStatus">停步</p><small>双掌张开</small>
+        <div class="palm-guide"><span>左＋中<b>左转</b></span><span>中＋中<b>前进</b></span><span>中＋右<b>右转</b></span></div>
+      </div>
       <div id="sceneCaption" class="scene-caption" role="status"></div>
       <section id="exhaustedPanel" class="exhausted-panel" hidden>
         <h2>体力耗尽</h2><p>等其余车辆驶离后，会自动回看这次相遇。</p><div class="start-actions"><button id="exhaustedRetry" class="primary-button" type="button">重新尝试</button><button id="exhaustedReplay" class="text-button" type="button">现在回看</button></div>
@@ -87,12 +141,19 @@
             </details>
             <div class="event-log-wrap"><div class="event-log-heading"><span>事件记录</span><span id="eventCount">00</span></div><ol id="eventLog" class="event-log"><li class="empty-event">尚未开始</li></ol></div>
             <details class="food-help">
-              <summary>食物操作</summary>
+              <summary>游客与物品操作</summary>
               <dl>
-                <dt>拾取 · F</dt><dd>左右移动，选中光圈内的食物。把整只手留在镜头里，左手或右手握拳半秒，就用那只手捡起。一次拿一份。</dd>
+                <dt>攀爬 · Y / H</dt><dd>靠近树干、护栏或停稳的车，按一次 Y 进入攀爬。左摇杆上推爬高、下拉下降，轻推慢爬，回中悬停。到顶或落地会自动退出，摇杆回中后再推动即可行走。在顶面可以自由走动，走出边缘时会顺着移动方向跳到地面。在顶部按 Y 可以慢慢下爬。中途按 Y 会停在原处，再按 Y 可以接着爬。在挂有红果的树枝上，空手按 A、F 或单手握拳可以摘果。猴子完全下车后，司机才会离开。键盘用 H 上爬、Shift + H 下爬，屏幕上下爬按钮支持轻点和按住。</dd>
+                <dt>Xbox 手柄</dt><dd>左摇杆按屏幕方向移动，倾斜越大走得越快。右摇杆自由环视，按住 RT 奔跑。靠近步行游客时按下右摇杆切换相机或帽子。A 拾取、抢取、交换或进食，轻按并松开 LT 挥左手、RT 挥右手，X 闻食物，B 放下。LB / RB 举起对应的手，方向键 ↑ 举双手、↓ 蹲下、← / → 伸左手或右手。按住 LT 时，LB / RB 弯肘，方向键 ↑ 展臂、↓ 俯身、← 双手前伸、→ 停留。菜单键进入回看，回放中 A 暂停或继续，X 从头播放。</dd>
+                <dt>体感行走与转向</dt><dd>摄像头小窗从左到右等分为三区。双掌朝镜头张开，两手都在中区就向前走，一手在中区、另一手在左区或右区就原地向该侧转。收起任一手就停步。</dd>
+                <dt>体感攀爬</dt><dd>靠近树干、护栏或停稳的车，左右区各放一只张开的手掌。两手反复上下摆动，可以同时动，也可以交替动。每摆一次向上爬一段，停手就悬停。到顶后可以走出边缘跳下。</dd>
+                <dt>键盘与视角</dt><dd>↑ 朝猴子面向的方向前进，↓ 倒退。轻点 ← / → 微调朝向，按住连续转。边走边转可以绕弯，配合 Shift 可以奔跑。J / L 也能转身。按住鼠标右键左右拖动可以转身，拖得越远转得越多。Mac 也可以按住 Control 用左键拖动。镜头跟在猴子身后，左键拖动可环顾四周、调整俯仰，松开后会转回猴子身后。</dd>
+                <dt>招呼游客 · A / D</dt><dd>即使猴子静止，路过的游客也可能停下观看、抛来食物，或转身避开。举起一只手，可以招呼正在看你的游客。倒回来的车里也有人留意你的动作。</dd>
+                <dt>抢相机或帽子</dt><dd>空手靠近步行游客，先看清高亮的物品。按 V 或点「改抢」切换目标，按 F 抢取。体感模式用一只手握拳半秒确认。拿到后可以放下，也可以在失主递来食物时接受交换。</dd>
+                <dt>拾取 · F</dt><dd>走近食物，让它进入光圈。把整只手留在镜头里，左手或右手握拳半秒，就用那只手捡起。一次拿一份。</dd>
                 <dt>闻一下 · G</dt><dd>任意一只手握拳靠近鼻前 0.6 秒，另一只手可以放下。想再闻一次，先放低这只手再抬起。闻食物会保留手里的食物和当前体力，也不会触发下一次投喂。</dd>
                 <dt>吃掉 · F</dt><dd>双拳同时放到嘴前约半秒。此时会优先吃掉食物。果子和花生恢复体力，香肠扣除 20 点体力，并触发 5 秒红色警告<span data-watch-only hidden>与腕上震动</span>。</dd>
-                <dt>丢弃 · R</dt><dd>双手五指张开半秒。也可以直接使用屏幕下方的食物按钮。</dd>
+                <dt>丢弃 · R</dt><dd>把两手分到左区和右区，五指张开并静止约半秒。双手同在左区或同在右区也可放下。也可以按 R 或用屏幕下方的按钮。</dd>
               </dl>
             </details>
           </aside>
@@ -102,7 +163,7 @@
       </div>
     </header>
     <div class="encounter">
-      <div class="round-line"><span>相遇</span><span class="round-count"><strong id="roundValue">0</strong> / 5</span></div>
+      <div class="round-line"><span>经过车辆</span><span class="round-count"><strong id="roundValue">0</strong> / 5</span></div>
       <div class="round-marks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <p id="conditionHint" class="condition-hint"></p>
     </div>
@@ -113,21 +174,25 @@
           <div id="energyBar" class="energy-bar" role="progressbar" aria-label="体力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
           <div class="energy-status"><span id="hungerStatus">尚有体力</span><span id="foodGain" class="food-gain"></span></div>
         </section>
-        <section id="foodHud" class="food-hud" hidden aria-label="手中食物">
+        <section id="foodHud" class="food-hud" hidden aria-label="手中物品">
           <div class="food-heading"><span>手中</span><strong id="heldFoodName">空手</strong></div>
           <p id="nearFoodName" class="near-food">等待车辆经过</p>
           <p id="foodGestureHint" class="food-gesture-hint" hidden></p>
-          <div class="food-actions"><button id="foodAction" type="button" disabled>拾取 · F</button><button id="sniffFood" type="button" disabled>闻一下 · G</button><button id="dropFood" type="button" disabled>丢弃 · R</button></div>
+          <div class="food-actions"><button id="foodAction" type="button" disabled>拾取 · F</button><button id="switchGrabTarget" type="button" hidden>改抢帽子</button><button id="sniffFood" type="button" disabled>闻一下 · G</button><button id="dropFood" type="button" disabled>丢弃 · R</button></div>
         </section>
       </div>
       <div class="hud-tools">
+        <button id="climbControl" class="finish-button" type="button" hidden>上爬</button>
+        <button id="climbDown" class="finish-button" type="button" hidden>下爬</button>
+        <p id="padStatus" class="watch-status" role="status" hidden></p>
         <p id="watchStatus" class="watch-status" role="status">正在连接手表</p>
         <p id="recordingStatus" class="recording-status" role="status" hidden>等待动作</p>
         <div id="manualControls" class="manual-controls keyboard-controls" hidden>
           <button id="keyboardHelpToggle" type="button" aria-expanded="false" aria-controls="keyboardHelp">操作按键</button>
           <div id="keyboardHelp" class="keyboard-help" hidden>
-            <button type="button" data-control="left"><kbd>←</kbd> 左移</button><button type="button" data-control="right"><kbd>→</kbd> 右移</button>
-            <button type="button" data-control="approach"><kbd>↑</kbd> 靠近</button><button type="button" data-control="retreat"><kbd>↓</kbd> 退开</button>
+            <button type="button" data-control="left"><kbd>←</kbd> 左转</button><button type="button" data-control="right"><kbd>→</kbd> 右转</button>
+            <button type="button" data-control="approach"><kbd>↑</kbd> 前进</button><button type="button" data-control="retreat"><kbd>↓</kbd> 后退</button>
+            <button type="button" data-control="run"><kbd>Shift</kbd> 奔跑</button>
             <button type="button" data-control="leftRaise"><kbd>A</kbd> 举左手</button><button type="button" data-control="rightRaise"><kbd>D</kbd> 举右手</button>
             <button type="button" data-control="leftReach"><kbd>Q</kbd> 左手前伸</button><button type="button" data-control="rightReach"><kbd>E</kbd> 右手前伸</button>
             <button type="button" data-control="bothRaise"><kbd>W</kbd> 双手举起</button><button type="button" data-control="reach"><kbd>空格</kbd> 双手前伸</button>
@@ -154,10 +219,10 @@
   <section id="replayPanel" class="replay-panel" hidden aria-labelledby="replayTitle">
     <div class="replay-dialog tourist-replay">
       <header class="replay-heading">
-        <div class="replay-titles"><p class="eyebrow">游客视角</p><h2 id="replayTitle">路过时的画面</h2></div>
-        <div id="viewChoices" class="view-choices" role="group" aria-label="回放镜头"><button type="button" data-view="car" aria-pressed="true">汽车车窗</button><button type="button" data-view="phone" aria-pressed="false">游客手机</button></div>
+        <div class="replay-titles"><p class="eyebrow">游客手机</p><h2 id="replayTitle">车窗边的相遇</h2></div>
+        <div id="viewChoices" class="view-choices" role="group" aria-label="回放镜头" hidden><button type="button" data-view="car" aria-pressed="false">汽车车窗</button><button type="button" data-view="phone" aria-pressed="true">游客手机</button></div>
       </header>
-      <div id="replayStage" class="replay-stage" data-view="car">
+      <div id="replayStage" class="replay-stage" data-view="phone">
         <div class="tourist-viewport">
           <canvas id="replayCanvas" aria-label="游客镜头中刚才的动作回放"></canvas>
 
@@ -169,6 +234,6 @@
       <footer class="replay-footer"><button id="voiceToggle" class="footer-button" type="button" aria-pressed="true">游客声音：开</button><button id="replayRestart" class="footer-button" type="button">重新开始</button></footer>
     </div>
   </section>
-  <script defer src="./boot.js?v=41"></script>
+  <script defer src="./boot.js?v=78"></script>
 </body>
 </html>

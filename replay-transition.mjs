@@ -1,4 +1,4 @@
-import {VEHICLE_RULES} from './vehicle-encounter.mjs?v=33';
+import {VEHICLE_RULES} from './vehicle-encounter.mjs?v=45';
 
 export function encountersComplete({mode,round,car}) {
   return (mode==='monkey'||mode==='exhausted')&&round>=VEHICLE_RULES.maxEncounters&&!car;

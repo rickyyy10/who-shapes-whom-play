@@ -1,4 +1,4 @@
-import {keyboardMotion} from './motion.mjs?v=8';
+import {keyboardMotion} from './motion.mjs?v=54';
 export const ACTION_LABELS = {
   none: '自然姿态', still: '停留', approach: '靠近', retreat: '退开', crouch: '蹲下',
   leftRaise: '举起左手', rightRaise: '举起右手', bothRaise: '双手举起',

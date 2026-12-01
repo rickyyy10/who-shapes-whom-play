@@ -1,3 +1,4 @@
+import {FOODS,isVisitorItem} from './food.mjs?v=72';
 import {reliablePoint} from './motion.mjs?v=8';
 export function mouthPosition(pose,aspect=4/3) {
   const a=pose?.[9],b=pose?.[10],left=pose?.[11],right=pose?.[12];
@@ -19,7 +20,7 @@ const handLowered=(hand,nose)=>!!hand?.center&&!!nose&&hand.center.y>nose.y+nose
 export class HandFoodGesture {
   constructor(){this.used={left:false,right:false};this.openSince={};this.doneKey=null;this.sniffUsed=null;this.sniffHand=null;this.lowerSince=null;this.cancel();}
   cancel(){this.since=null;this.key=null;this.progress=0;this.targetId=null;this.action=null;}
-  update({now,active,hands,targetId,held,mouth,nose}) {
+  update({now,active,hands,targetId,held,mouth,nose,tradeAvailable=false,palmsForMovement=false}) {
     if(!active){this.lowerSince=null;this.cancel();return null;}
     const live=Object.fromEntries(Object.entries(hands??{}).filter(([,h])=>now-h.seen<250));
     const heldKey=held?`${held.id}:${held.hand}`:null;
@@ -38,9 +39,12 @@ export class HandFoodGesture {
     // Keep an in-progress single-hand gesture stable if the other hand enters.
     const sniffSide=sniffHands.find(name=>this.key===`sniff:${name}:${held?.id}`)??sniffHands[0];
     let action=null,side=null,duration=450;
-    if(held&&nearMouth){action='eat';duration=650;}
-    else if(held&&live.left?.spread&&live.right?.spread){action='drop';duration=550;}
-    else if(held&&!this.sniffUsed&&sniffSide) {
+    if(FOODS[held?.type]?.edible&&nearMouth){action='eat';duration=650;}
+    else if(held&&!palmsForMovement&&live.left?.spread&&live.right?.spread){action='drop';duration=550;}
+    else if(!palmsForMovement && tradeAvailable && isVisitorItem(held?.type) && live[held.hand==='left'?'right':'left']?.spread) {
+      action='trade';duration=600;
+    }
+    else if(FOODS[held?.type]?.edible&&!this.sniffUsed&&sniffSide) {
       action='sniff';side=sniffSide;duration=600;
     }
     else if(!held&&targetId!=null&&!nearMouth) {

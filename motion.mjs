@@ -1,3 +1,5 @@
+import {keyboardTurnDirection} from './keyboard-navigation.mjs';
+
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const length=v=>Math.hypot(...v);
@@ -24,9 +26,9 @@ export function keyboardMotion(keys) {
   }
   motion.crouch=keys.has('crouch')?1:0;
   motion.leanPitch=keys.has('bow')?-.3:0;
-  motion.bodyYaw=(keys.has('turnLeft')?.45:0)-(keys.has('turnRight')?.45:0);
+  motion.bodyYaw=keyboardTurnDirection(keys)*.45;
   motion.headYaw=motion.bodyYaw*.35;
-  motion.active=['leftRaise','rightRaise','bothRaise','leftReach','rightReach','reach','leftBend','rightBend','spread','crouch','bow','turnLeft','turnRight'].some(k=>keys.has(k));
+  motion.active=motion.bodyYaw!==0||['leftRaise','rightRaise','bothRaise','leftReach','rightReach','reach','leftBend','rightBend','spread','crouch','bow'].some(k=>keys.has(k));
   return motion;
 }
 export function classifyArm(joint) {

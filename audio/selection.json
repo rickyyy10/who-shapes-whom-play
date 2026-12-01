@@ -1,0 +1,35 @@
+{
+  "version": "r27",
+  "selected_on": "2026-11-05",
+  "synthetic_speech": true,
+  "selection": "Line 1 male; lines 2 and 3 female; line 3 latest r5 connected take.",
+  "clips": [
+    {
+      "line": 1,
+      "text": "你看，路边有只猴子。",
+      "voice": "zh-CN-YunxiNeural",
+      "file": "visitor-01-male.mp3",
+      "source_take": "r2/tourist-B-male-01.mp3",
+      "duration_seconds": 2.928,
+      "sha256": "2180e1e18dabf90c5cbbeaa07a0b406f66361bc1f1c1cd775ad00cb955cac4e8"
+    },
+    {
+      "line": 2,
+      "text": "它肯定是想要吃的。",
+      "voice": "zh-CN-XiaoxiaoNeural",
+      "file": "visitor-02-female.mp3",
+      "source_take": "r2/tourist-A-female-02.mp3",
+      "duration_seconds": 2.256,
+      "sha256": "99abab2ff113634960e91fbe34b85746a9e0ade07d9c670271afb7b700734297"
+    },
+    {
+      "line": 3,
+      "text": "它知道车停下来就有吃的。",
+      "voice": "zh-CN-XiaoxiaoNeural",
+      "file": "visitor-03-female.mp3",
+      "source_take": "r5/tourist-A-female-03-che-connected.mp3",
+      "duration_seconds": 2.536375,
+      "sha256": "2e74ba8758cb8a7e1841a741bcea5945cf68466731f165346ece8e617d93162c"
+    }
+  ]
+}
