@@ -68,13 +68,14 @@ function createCar() {
   // Q-version chibi car passenger (matches replay cabin passenger & monkey's eye/blush style!)
   const SKIN = 0xf6ceb0, HAIR = 0x4d3326, SWEATER = 0x5b92c4, COLLAR = 0xfaf3df, BLUSH = 0xf58b8e, DARK = 0x241814;
 
+  const passenger=new THREE.Group();root.add(passenger);
   // Rounded sky-blue sweater shoulders & cream collar inside the open +Z window
-  toonPart(root, G.smooth, SWEATER, [-0.38, 0.88, 0.56], [0.22, 0.2, 0.18], [0, 0, 0], 0.04, 0.22);
-  toonPart(root, G.smooth, COLLAR, [-0.38, 1.01, 0.58], [0.14, 0.055, 0.13], [0, 0, 0], 0.03, 0.16);
+  toonPart(passenger, G.smooth, SWEATER, [-0.38, 0.88, 0.56], [0.22, 0.2, 0.18], [0, 0, 0], 0.04, 0.22);
+  toonPart(passenger, G.smooth, COLLAR, [-0.38, 1.01, 0.58], [0.14, 0.055, 0.13], [0, 0, 0], 0.03, 0.16);
 
   const head = new THREE.Group();
   head.position.set(-0.38, 1.18, 0.66);
-  root.add(head);
+  passenger.add(head);
   toonPart(head, G.smooth, SKIN, [0, 0, 0], [0.175, 0.175, 0.168], [0, 0, 0], 0.045, 0.2);
   // Fluffy low-poly bob hair + side locks + yellow hairclip + ahoge tuft
   toonPart(head, G.ico1, HAIR, [0, 0.03, -0.025], [0.19, 0.18, 0.18], [0, 0, 0], 0.04, 0.16);
@@ -101,7 +102,7 @@ function createCar() {
   // Cute round mitten hand + sleeve cuff reaching out the window
   const hand = new THREE.Group();
   hand.position.set(-0.44, 0.94, 0.96);
-  root.add(hand);
+  passenger.add(hand);
   toonPart(hand, G.cyl8, SWEATER, [0, 0.02, -0.12], [0.055, 0.18, 0.055], [Math.PI / 2 - 0.25, 0, 0], 0.05, 0.22);
   toonPart(hand, G.smooth, SKIN, [0, 0, 0], [0.075, 0.068, 0.078], [0, 0, 0], 0.06, 0.2);
   toonPart(hand, G.smooth, SKIN, [0.05, 0.01, 0.015], [0.028, 0.025, 0.03], [0, 0, 0], 0, 0.18);
@@ -109,17 +110,17 @@ function createCar() {
   const food = createFood('fruit');
   food.position.set(-0.43, 0.99, 1.1);
   food.scale.setScalar(0.55);
-  root.add(food);
+  passenger.add(food);
 
   const phone = createPhone();
   phone.position.set(-0.6, 1.18, 1.08);
-  root.add(phone);
+  passenger.add(phone);
 
   const reverseLights = new THREE.Group(); root.add(reverseLights);
   for (const side of [-1, 1]) {
     toonPart(reverseLights, G.smooth, 0xfff8d4, [1.73, 0.63, side * 0.48], [0.03, 0.045, 0.055], [0, 0, 0], 0, 0);
   }
-  return { root, body, head, hand, food, phone, reverseLights };
+  return { root, body, passenger, head, hand, food, phone, reverseLights };
 }
 
 export class ComicWorld {
@@ -290,6 +291,7 @@ export class ComicWorld {
       const yielding = ['避让', '碰撞'].includes(frame.car.response) || ['reacting', 'braking', 'waiting', 'impact'].includes(frame.car.traffic);
       this.car.body.setBraking(['braking', 'waiting', 'impact'].includes(frame.car.traffic) || ['stopped', 'braking', 'observing'].includes(frame.car.phase));
       this.car.reverseLights.visible = frame.car.phase === 'reversing';
+      this.car.passenger.visible=!frame.car.passengerOutside;
       this.car.head.rotation.y = frame.car.attention ? 0.15 : -1.0;
       this.car.food.visible = !yielding && !!frame.car.hasFood && !frame.car.attention;
       this.car.phone.visible = frame.car.filming ?? (frame.car.response === '拍摄');
@@ -335,6 +337,7 @@ export class ComicWorld {
       this.car.root.visible = false;
       if(frame.walker?.phase==='filming') {
         const w=frame.walker;
+        this.car.root.visible=!!frame.car && w.fromCarID===frame.car.id;
         this.walker.root.visible=false;
         this.camera.position.set((w.x-.5)*12,1.65,w.z);
         this.camera.lookAt(x,.68+(frame.character?.y??0),targetZ);

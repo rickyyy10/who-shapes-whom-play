@@ -891,6 +891,14 @@ canvas { display: block; }
   outline: 2px solid rgba(255, 252, 242, 0.88);
 }
 
+/* A silent clip keeps its transport controls underneath the film. */
+.tourist-replay:has(.visitor-dialogue[hidden]) .replay-stage {
+  grid-column: 1 / -1;
+  width: min(100%, calc((100svh - 13rem) * 1.78));
+  justify-self: center;
+}
+.tourist-replay:has(.visitor-dialogue[hidden]) .replay-controls { grid-column: 1; }
+
 /* Visitor Dialogue Card */
 .visitor-dialogue {
   position: relative;

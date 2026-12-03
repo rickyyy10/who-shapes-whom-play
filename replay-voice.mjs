@@ -17,9 +17,10 @@ export function visitorTimeline(recordingDuration, introSeconds = 0) {
 }
 
 // Short encounters use only complete voice takes that fit at their natural speed.
-export function visitorClipTimeline(duration) {
+export function visitorClipTimeline(duration,voiceOffset=0) {
   const lead=.8,gap=.45,tail=.45;
-  let used=lead+tail;
+  if(voiceOffset>=duration)return {duration,cues:[]};
+  let used=voiceOffset+lead+tail;
   const lines=[];
   for(const line of VISITOR_LINES) {
     const needed=line.duration+(lines.length?gap:0);
@@ -27,7 +28,7 @@ export function visitorClipTimeline(duration) {
     lines.push(line);used+=needed;
   }
   const extra=(duration-used)/Math.max(1,lines.length);
-  let start=lead;
+  let start=voiceOffset+lead;
   const cues=lines.map(line=>{
     const cue={...line,start,end:start+line.duration};
     start=cue.end+gap+extra;

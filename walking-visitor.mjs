@@ -1,4 +1,4 @@
-import {roadX,MAP_LIMIT} from './terrain.mjs';
+import {roadX,MAP_LIMIT,LANE_Z} from './terrain.mjs';
 const pathZ = 1.95;
 import {VISITOR_ITEMS,visitorItemTypes} from './visitor-items.mjs';
 const inEncounterArea = x => x >= roadX(-MAP_LIMIT)-.03 && x <= roadX(MAP_LIMIT)+.03;
@@ -30,6 +30,17 @@ export class WalkingVisitor {
     this.throwAt = Infinity;
     this.until = 0;
     this.finished = false;
+  }
+
+  stepOutOf(car, playerX, playerZ, now) {
+    const doorX=car.x-.38/12, doorZ=LANE_Z+1.18;
+    // Walk diagonally out to the verge, leaving room to frame the monkey.
+    const side=playerX>=doorX ? -1 : 1;
+    this.parkedCar={id:car.id,doorX,doorZ,spotX:doorX+side*1.45/12,
+      spotZ:doorZ+clamp(playerZ-doorZ-2, .85, 3.1)};
+    this.x=doorX;this.z=doorZ;
+    this.phase='alighting';this.until=now+3800;
+    this.yaw=0;
   }
 
   distanceTo(x, z) {
@@ -212,7 +223,8 @@ export class WalkingVisitor {
 
   startFilming(now) {
     this.phase='filming';this.hasFilmed=true;
-    this.until=now+4500;
+    this.filmingStartedAt=now;
+    this.until=now+(this.parkedCar?8500:4500);
     return 'filming';
   }
 
@@ -244,6 +256,17 @@ export class WalkingVisitor {
   update(now, seconds, context) {
     const {playerX,playerZ,gesturing}=context;
     if (this.stolenItem && this.phase!=='reaching') return this.updateRecovery(now,seconds,context);
+    const car=this.parkedCar;
+    if(car && this.phase==='alighting') {
+      const left=this.approach(car.spotX,car.spotZ,seconds,0);
+      if(left<.12 || now>=this.until)return this.startFilming(now);
+      return null;
+    }
+    if(car && (this.phase==='boarding' || this.phase==='escaping' || (this.phase==='recovered' && now>=this.until))) {
+      this.phase='boarding';
+      if(this.approach(car.doorX,car.doorZ,seconds,0)<.9)this.finished=true;
+      return null;
+    }
     if(context.active!==false && context.foraging && !this.hasFilmed && this.hasItem('phone')
       && ['walking','watching','passing'].includes(this.phase) && inEncounterArea(this.x)
       && this.distanceTo(playerX,playerZ)<7)return this.startFilming(now);
@@ -253,9 +276,10 @@ export class WalkingVisitor {
     if(this.phase==='filming') {
       this.face(playerX,playerZ,seconds);
       const remaining=this.until-now;
-      this.phoneLift=clamp(Math.min(4500-remaining,remaining)/550,0,1);
+      this.phoneLift=clamp(Math.min(now-this.filmingStartedAt,remaining)/550,0,1);
       if(remaining>0)return null;
-      this.phase='passing';
+      this.phase=car?'boarding':'passing';
+      if(car)return 'boarding';
     }
     if (this.phase==='walking' && context.active!==false && this.seesMonkey(context))
       return this.notice(now,context);
@@ -288,7 +312,7 @@ export class WalkingVisitor {
   }
 
   snapshot() {
-    return {id:this.id, x:this.x, z:this.z, direction:this.direction, stride:this.stride, yaw:this.yaw, wave:this.wave,
+    return {id:this.id, fromCarID:this.parkedCar?.id, x:this.x, z:this.z, direction:this.direction, stride:this.stride, yaw:this.yaw, wave:this.wave,
       phase:this.phase, hasCamera:this.hasCamera, hasHat:this.hasHat, hasPhone:this.hasItem('phone'), hasBottle:this.hasItem('bottle'), offer:this.offer, snack:this.snack,
       feedLift:this.feedLift,phoneLift:this.phoneLift,wavedBack:this.wavedBack};
   }

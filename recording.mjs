@@ -13,7 +13,7 @@ export function hasMotion(frame, originX) {
 // Score only footage within reach of the same occupied car window.
 function interactionRank(frame) {
   const car=frame.car;
-  if(car?.id==null || !['stopped','observing','braking','reversing'].includes(car.phase)
+  if(car?.id==null || car.passengerOutside || !['stopped','observing','braking','reversing'].includes(car.phase)
     || !(car.attention||car.filming||car.throws>0))return 0;
   if(Math.abs((frame.x-car.x)*12)>6.6 || Math.abs(frame.character?.z-(car.laneZ??0))>6.5)return 0;
   const action=frame.character?.action;
@@ -26,7 +26,7 @@ function interactionRank(frame) {
 function walkerFilming(frame) {
   const w=frame.walker;
   return w?.id!=null && w.phase==='filming' && w.hasPhone!==false && w.phoneLift>=.35
-    && Math.hypot((w.x-frame.x)*12,w.z-frame.character?.z)<=8;
+    && Math.hypot((w.x-frame.x)*12,w.z-frame.character?.z)<=(w.fromCarID!=null?15:8);
 }
 
 // One timeline for the whole exploration, independent of passing vehicles.
@@ -37,6 +37,7 @@ export class ContinuousRecording {
     this.pendingAt = null;
     this.pending = [];
     this.frames = [];
+    this.approaches = new Map();
     this.visitorRun = null;
     this.visitorClip = null;
   }
@@ -101,6 +102,27 @@ export class ContinuousRecording {
     if(!best || run.rank>best.rank || (run.rank===best.rank && (duration>best.duration || (sameRun && start>best.start)))){
       this.visitorClip={source,id,start,end:start+duration,duration,rank:run.rank,runStart:run.start};
     }
+  }
+  noteMovement(source,visitor,before,after,now) {
+    if(!visitor || this.startedAt===null)return;
+    const key=source+':'+visitor.id;
+    let progress=this.approaches.get(key);
+    if(progress?.at!=null)return;
+    const x=(visitor.x-.5)*12,z=source==='car'?visitor.laneZ:visitor.z;
+    const distance=Math.hypot(after.x-x,after.z-z);
+    const moved=Math.hypot(after.x-before.x,after.z-before.z);
+    // Use the same visitor position for both measurements: their motion alone cannot count.
+    const closing=Math.hypot(before.x-x,before.z-z)-distance;
+    if(distance>5.5 || !moved || closing<moved*.65)return;
+    if(!progress || now-progress.last>350)progress={distance:0};
+    progress.distance+=closing;
+    progress.last=now;
+    if(progress.distance>=.3)progress.at=(now-this.startedAt)/1000;
+    this.approaches.set(key,progress);
+  }
+  voiceOffset(clip) {
+    const time=this.approaches.get(clip.source+':'+clip.id)?.at;
+    return time!=null && time<clip.end ? Math.max(0,time-clip.start) : Infinity;
   }
   get duration() { return (this.frames.at(-1)?.t ?? 0) / 1000; }
   frameAt(seconds) {

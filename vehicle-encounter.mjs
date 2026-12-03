@@ -15,7 +15,7 @@ export class VehicleEncounter {
   constructor(id,{random=Math.random,previousEncounters=[],foodPlan=new VehicleFoodPlan(),route=null,driver,photographer=false}={}) {
     this.id=id;this.random=random;this.route=route;this.x=route?.entry??1.18;this.speed=route?.speed??.24;
     this.traffic=new RoadTraffic(driver);
-    this.foodPlan=foodPlan;this.photographer=photographer;
+    this.passengerOutside=false;this.foodPlan=foodPlan;this.photographer=photographer;
     this.forcedPass=id===VEHICLE_RULES.nonStoppingEncounter;
     // Reserve food coverage using first-pass stops only.
     const remainingStops=VEHICLE_RULES.maxEncounters-id+1-(id<=VEHICLE_RULES.nonStoppingEncounter?1:0);
@@ -45,7 +45,15 @@ export class VehicleEncounter {
     if(final)this.hasFood=false;
     return {type:'feed',item,continued:this.throws>1,final,count:this.throws};
   }
+  passengerStepsOut() {
+    this.passengerOutside=true;this.filming=false;
+  }
+  passengerBoards() {
+    this.passengerOutside=false;
+    this.leave('passenger-boarded');
+  }
   leave(reason) {
+    if(this.passengerOutside)return false;
     if(!['stopped','observing','braking','reversing'].includes(this.phase))return false;
     this.phase='leaving';this.filming=false;this.waitingFoodID=null;this.nextThrowAt=Infinity;
     this.leaveReason=reason;return true;
@@ -65,7 +73,7 @@ export class VehicleEncounter {
   }
   update(now,seconds,context) {
     const events=[];
-    if(this.finished)return events;
+    if(this.finished||this.passengerOutside)return events;
     // Keep the whole climb and dismount clear of moving bodywork.
     if(context.roofCar===this.id){
       this.traffic.previous=null;
@@ -160,6 +168,6 @@ export class VehicleEncounter {
   }
   snapshot() {
     return {id:this.id,x:this.x,attention:this.attention,hasFood:this.hasFood,response:this.response,
-      phase:this.phase,laneZ:LANE_Z,traffic:this.traffic.phase,velocity:this.traffic.velocity,filming:this.filming,throws:this.throws,returnX:this.returnX};
+      phase:this.phase,passengerOutside:this.passengerOutside,laneZ:LANE_Z,traffic:this.traffic.phase,velocity:this.traffic.velocity,filming:this.filming,throws:this.throws,returnX:this.returnX};
   }
 }
