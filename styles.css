@@ -570,7 +570,8 @@ canvas { display: block; }
 .food-help dd { margin: 0.16rem 0 0; color: #4b594f; }
 .sensor-status:empty { display: none; }
 
-/* Webcam PiP preview in top-right */
+/* Keep the mirrored camera, tracking overlay and gesture guide aligned. */
+.scene-panel { --camera-width: clamp(10rem, 21vw, 17rem); }
 #cameraVideo,
 #poseOverlay {
   display: none;
@@ -578,7 +579,7 @@ canvas { display: block; }
   z-index: 2;
   top: 4.15rem;
   right: var(--gutter);
-  width: clamp(8.8rem, 15vw, 12rem);
+  width: var(--camera-width);
   aspect-ratio: 4/3;
   object-fit: contain;
   border-radius: 14px;
@@ -591,14 +592,14 @@ canvas { display: block; }
   background: #1c2826;
   box-shadow: 0 8px 22px rgba(18, 32, 28, 0.22);
 }
-#poseOverlay { pointer-events: none; }
+#poseOverlay { pointer-events: none; border: 1.5px solid transparent; }
 .camera-controls {
   position: absolute;
   z-index: 2;
-  top: calc(4.35rem + clamp(8.8rem, 15vw, 12rem) * 0.75);
+  top: calc(4.35rem + var(--camera-width) * 0.75);
   right: var(--gutter);
   margin: 0;
-  width: clamp(8.8rem, 15vw, 12rem);
+  width: var(--camera-width);
   padding: 0.32rem 0.4rem;
   border-radius: 10px;
   text-align: center;
@@ -1114,7 +1115,7 @@ canvas { display: block; }
     gap: 0.35rem;
   }
   .game-tools > button, .field-notes > summary { font-size: 0.74rem; padding: 0.34rem 0.68rem; }
-  .scene-panel { position: relative; grid-area: 2 / 1; }
+  .scene-panel { position: relative; grid-area: 2 / 1; --camera-width: min(45vw, 12rem); }
   .encounter {
     position: relative;
     grid-area: 2 / 1;
@@ -1152,7 +1153,7 @@ canvas { display: block; }
   .keyboard-help { right: 0.5rem; max-width: calc(100vw - 1rem); }
   .notes-sheet { top: 100%; right: 0.75rem; }
   #cameraVideo, #poseOverlay { top: 0.75rem; right: 0.75rem; }
-  .camera-controls { top: calc(.95rem + clamp(8.8rem, 15vw, 12rem) * .75); right: .75rem; }
+  .camera-controls { top: calc(.95rem + var(--camera-width) * .75); right: .75rem; }
   .hud-tools:has(.watch-status:not([hidden])) { flex-wrap: wrap; }
   .watch-status { width: 100%; }
   .replay-panel { padding: 1rem; }

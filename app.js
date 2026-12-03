@@ -1441,10 +1441,16 @@ function drawNavigationZones() {
       ctx.fillStyle=nav.command?'rgba(77,215,164,.26)':'rgba(246,191,91,.22)';
       ctx.fillRect(i*w,0,w,height);
     }
-    if(i){ctx.fillStyle='rgba(255,255,255,.82)';ctx.fillRect(i*w-1,0,2,height);}
     ctx.font='bold '+Math.round(height*.12)+'px sans-serif';ctx.textAlign='center';
     ctx.lineWidth=3;ctx.strokeStyle='#263a34';ctx.fillStyle='white';
     ctx.strokeText(label,(i+.5)*w,height*.16);ctx.fillText(label,(i+.5)*w,height*.16);
+  }
+  // Scale the two-tone boundaries with the frame so they survive preview downsampling.
+  for(const x of [w,2*w]) {
+    ctx.fillStyle='#20332c';
+    ctx.fillRect(x-width*.011,0,width*.022,height);
+    ctx.fillStyle='#fffbea';
+    ctx.fillRect(x-width*.005,0,width*.010,height);
   }
   for(const hand of Object.values(state.hands)) {
     if(hand.spreadSeen!==hand.seen||performance.now()-hand.seen>FRAME_TIMEOUT_MS)continue;
