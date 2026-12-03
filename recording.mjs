@@ -23,6 +23,12 @@ function interactionRank(frame) {
   return 1;
 }
 
+function walkerFilming(frame) {
+  const w=frame.walker;
+  return w?.id!=null && w.phase==='filming' && w.hasPhone!==false && w.phoneLift>=.35
+    && Math.hypot((w.x-frame.x)*12,w.z-frame.character?.z)<=8;
+}
+
 // One timeline for the whole exploration, independent of passing vehicles.
 export class ContinuousRecording {
   constructor(originX) {
@@ -31,15 +37,15 @@ export class ContinuousRecording {
     this.pendingAt = null;
     this.pending = [];
     this.frames = [];
-    this.carRun = null;
-    this.carClip = null;
+    this.visitorRun = null;
+    this.visitorClip = null;
   }
   start(frame,now) {
     if(this.startedAt!==null)return;
     this.startedAt=now;
     const first={...frame,t:0};
     this.frames=[first];
-    this.trackCarInteraction(first);
+    this.trackVisitor(first);
   }
   sample(frame, now, confirmationMs = 0) {
     if (!Number.isFinite(frame.x) || !Number.isFinite(now)) return false;
@@ -59,21 +65,30 @@ export class ContinuousRecording {
       this.startedAt = this.pendingAt;
       this.frames = this.pending;
       this.pending = [];
-      for(const captured of this.frames)this.trackCarInteraction(captured);
+      for(const captured of this.frames)this.trackVisitor(captured);
     } else if (now > this.startedAt + this.frames.at(-1).t) {
       const captured={...frame,t:now-this.startedAt};
       this.frames.push(captured);
-      this.trackCarInteraction(captured);
+      this.trackVisitor(captured);
     }
     return true;
   }
-  trackCarInteraction(frame) {
-    const rank=interactionRank(frame);
-    if(!rank){this.carRun=null;return;}
-    const id=frame.car.id,t=frame.t/1000;
-    let run=this.carRun;
-    if(!run||run.id!==id||t-run.end>1){
-      run=this.carRun={id,start:t,end:t,anchor:t,rank};
+  trackVisitor(frame) {
+    const walkingVisitor=walkerFilming(frame);
+    const source=walkingVisitor?'walker':'car';
+    let rank=walkingVisitor?2:interactionRank(frame);
+    if(!walkingVisitor && frame.car?.response==='拍摄' && frame.car.filming) {
+      const distance=Math.hypot((frame.x-frame.car.x)*12,frame.character?.z-frame.car.laneZ);
+      rank=distance<=12?2:0;
+    }
+    const c=frame.character;
+    if(rank && (walkingVisitor || frame.car?.filming) && (c?.speed>.15 || c?.climbBlend>0 || c?.support==='tree'
+      || c?.action?.item?.treeIndex!=null || (c?.action?.kind==='eat' && c.action.item?.vehicleID==null)))rank=5;
+    if(!rank){this.visitorRun=null;return;}
+    const id=(walkingVisitor?frame.walker:frame.car).id,t=frame.t/1000;
+    let run=this.visitorRun;
+    if(!run||run.source!==source||run.id!==id||t-run.end>1){
+      run=this.visitorRun={source,id,start:t,end:t,anchor:t,rank};
     }
     run.end=t;
     if(rank>run.rank){run.rank=rank;run.anchor=t;}
@@ -81,10 +96,10 @@ export class ContinuousRecording {
     if(duration<0.6)return;
     // Allow a short lead-in to the monkey's response and stay inside this encounter.
     const start=Math.max(run.start,Math.min(run.anchor-3,t-duration));
-    const best=this.carClip;
-    const sameRun=best?.id===id && best.runStart===run.start;
+    const best=this.visitorClip;
+    const sameRun=best?.source===source && best.id===id && best.runStart===run.start;
     if(!best || run.rank>best.rank || (run.rank===best.rank && (duration>best.duration || (sameRun && start>best.start)))){
-      this.carClip={id,start,end:start+duration,duration,rank:run.rank,runStart:run.start};
+      this.visitorClip={source,id,start,end:start+duration,duration,rank:run.rank,runStart:run.start};
     }
   }
   get duration() { return (this.frames.at(-1)?.t ?? 0) / 1000; }

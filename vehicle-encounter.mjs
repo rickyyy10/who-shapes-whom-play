@@ -12,10 +12,10 @@ export const encounterDue=(state,now)=>['monkey','exhausted'].includes(state.mod
   now>=state.nextEncounterAt&&state.round<VEHICLE_RULES.maxEncounters;
 
 export class VehicleEncounter {
-  constructor(id,{random=Math.random,previousEncounters=[],foodPlan=new VehicleFoodPlan(),route=null,driver}={}) {
+  constructor(id,{random=Math.random,previousEncounters=[],foodPlan=new VehicleFoodPlan(),route=null,driver,photographer=false}={}) {
     this.id=id;this.random=random;this.route=route;this.x=route?.entry??1.18;this.speed=route?.speed??.24;
     this.traffic=new RoadTraffic(driver);
-    this.foodPlan=foodPlan;
+    this.foodPlan=foodPlan;this.photographer=photographer;
     this.forcedPass=id===VEHICLE_RULES.nonStoppingEncounter;
     // Reserve food coverage using first-pass stops only.
     const remainingStops=VEHICLE_RULES.maxEncounters-id+1-(id<=VEHICLE_RULES.nonStoppingEncounter?1:0);
@@ -95,6 +95,15 @@ export class VehicleEncounter {
     const nearby=this.nearWindow(context.playerX,context.playerZ);
     if(!this.resolved&&this.x<=context.playerX+.08) {
       this.resolved=true;
+      // Passengers can spot a monkey on either verge, outside hand-feeding range.
+      if(context.active!==false && !this.forcedPass && !this.guaranteedStop
+        && (this.photographer || context.foraging) && Math.abs(context.playerZ-LANE_Z)<=11
+        && Math.abs(this.x-context.playerX)*12<7) {
+        this.traffic.park();this.phase='observing';this.attention=true;this.filming=true;
+        this.response='拍摄';this.departAt=now+8500;
+        events.push({type:'decision',response:this.response,chance:1});
+        return events;
+      }
       this.chance=!nearby||this.forcedPass?0:this.guaranteedStop?1:stoppingChance(context.playerZ);
       const stops=nearby&&!this.forcedPass&&(this.guaranteedStop||this.random()<this.chance);
       this.phase=stops?'stopped':'leaving';this.response=stops?'投喂':'经过';this.attention=stops;

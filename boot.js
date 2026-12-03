@@ -29,7 +29,7 @@
     else status.textContent = '正在准备游戏…';
     document.documentElement.dataset.gameStartup = 'loading';
     try {
-      const game = await import('./app.js?v=83');
+      const game = await import('./app.js?v=84');
       status.textContent = '';
       game.enableStartup({watchBridge,gamepadSetup});
       document.documentElement.dataset.gameStartup = 'ready';

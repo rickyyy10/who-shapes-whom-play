@@ -5,16 +5,16 @@ import {leanAxis,roadX,worldX,onMap,ROAD_HALF_WIDTH} from './terrain.mjs';
 import {KeyboardControls,keyboardTravelTarget} from './keyboard-navigation.mjs?v=79';
 import {outsideParkedCar,recoilTarget} from './road-traffic.mjs?v=58';
 import {resolveMonkeyCollisions,resolveWalkerCollisions} from './world-colliders.mjs?v=62';
-import {WalkingVisitor} from './walking-visitor.mjs?v=80';
-import { ComicWorld } from './world.js?v=80';
+import {WalkingVisitor} from './walking-visitor.mjs?v=84';
+import { ComicWorld } from './world.js?v=84';
 import { ACTION_LABELS, ENERGY, energyAfter, energyWithFood, redIntensity, poseFromKeys, actionOf } from './mechanics.mjs?v=54';
-import { ContinuousRecording } from './recording.mjs?v=82';
+import { ContinuousRecording } from './recording.mjs?v=84';
 import {PoseMotion,reliablePoint,classifyArm,median,motionDifference} from './motion.mjs?v=54';
 import {headFeatures,headReference,HeadDistance} from './head-control.mjs?v=9';
 import {createPoseTracker} from './pose-tracking.mjs?v=53';
 import {CameraNavigation,FRAME_TIMEOUT_MS,pairedPalmCommand,navigationTarget} from './camera-navigation.mjs?v=76';
 import {FoodInventory, FOODS, itemName, isVisitorItem, shouldVibrate, MEAT_PENALTY, healthAfterMeat} from './food.mjs?v=80';
-import {VehicleEncounter,VEHICLE_RULES,encounterDue} from './vehicle-encounter.mjs?v=78';
+import {VehicleEncounter,VEHICLE_RULES,encounterDue} from './vehicle-encounter.mjs?v=84';
 import {VehicleFoodPlan} from './vehicle-food-plan.mjs?v=33';
 import {matchHands,HAND_EDGES,FINGERS} from './hand-motion.mjs?v=52';
 import {HandFoodGesture,mouthPosition,nosePosition} from './hand-gestures.mjs?v=80';
@@ -905,9 +905,9 @@ function sampleFrame(now) {
   const frame=sceneFrame(now);
   state.recentFrames.push(frame);if(state.recentFrames.length>100)state.recentFrames.shift();
   if(state.recording.sample(frame,now,state.inputMode==='camera'?240:0)) {
-    if(state.recording.carClip && $('#finishObservation').disabled) {
+    if(state.recording.visitorClip && $('#finishObservation').disabled) {
       $('#finishObservation').disabled=false;$('#exhaustedReplay').disabled=false;
-      $('#recordingStatus').textContent='已记录车内互动';$('#recordingStatus').dataset.active='true';
+      $('#recordingStatus').textContent='已记录游客镜头中的动作';$('#recordingStatus').dataset.active='true';
     }
   }
 }
@@ -917,7 +917,7 @@ function launchEncounter() {
   ui.roundValue.textContent=String(state.round);
   $$('.round-marks i').forEach((mark,index)=>mark.classList.toggle('is-met',index<state.round));
   const at=roadX(state.character.x);
-  state.car=new VehicleEncounter(vehicleID,{previousEncounters:state.encounters,foodPlan:state.foodPlan,
+  state.car=new VehicleEncounter(vehicleID,{photographer:Math.abs(vehicleID)===1,previousEncounters:state.encounters,foodPlan:state.foodPlan,
     route:{entry:at+1.18,exit:at-1.2,speed:(4.1+Math.random()*2.6)/12},
     driver:{reaction:.38+Math.random()*.64,deceleration:4.2+Math.random()*2.6,sight:7+Math.random()*5}});
   state.nextEncounterAt=Infinity;
@@ -951,6 +951,7 @@ function updateEncounter(now,seconds) {
   if(ui.caption.textContent&&now>=state.captionUntil)ui.caption.textContent='';
   if(state.mode==='monkey'&&state.inputMode==='camera'&&now-state.lastPoseAt>700)return;
   const context={playerX:roadX(state.character.x),playerZ:state.character.z,yaw:state.character.yaw,food:state.food,
+    foraging:state.character.perch?.kind==='tree'||!!state.character.climbMove||['pick','eat','sniff'].includes(state.character.action?.kind),
     active:state.mode==='monkey',roofCar:state.character.perch?.kind==='car'?state.character.perch.id:null,gesturing:!!greetingHand(),waving:state.pose.waveLeft||state.pose.waveRight,busy:(state.mode==='monkey'&&!!state.character.perch)||!!state.character.action,exchanging:state.character.action?.kind==='trade'};
   updateWalker(now,seconds,context);
   if(!state.walker&&encounterDue(state,now))launchEncounter();
@@ -975,6 +976,7 @@ function updateEncounter(now,seconds) {
     else if(event.type==='decision') {
       if(state.recording && state.round>0)state.encounters.push({round:state.round,action:dominantSignal(),response:event.response,
         chance:event.chance,attention:state.car.attention,hasFood:state.car.hasFood});
+      if(event.response==='拍摄')describeEncounter('车停了下来，乘客举起手机，镜头转向猴子。',now);
       if(event.response==='经过')addEvent('汽车从猴子身边驶过。');
     } else if(event.type==='noticed') {
       describeEncounter('车里的游客回头看了一眼，车慢慢停下。',now);
@@ -1010,23 +1012,23 @@ function updateEncounter(now,seconds) {
   }
 }
 function finishCarEncounters() {
-  if(state.recording?.carClip){beginReplay();return;}
+  if(state.recording?.visitorClip){beginReplay();return;}
   state.mode='ended';state.keys.clear();stopCamera();padRumble.stop();watchFeedback?.stop();
   $('#exhaustedPanel h2').textContent='探索结束';
-  $('#exhaustedPanel p').textContent='这次没有录到车内游客与猴子的互动。';
+  $('#exhaustedPanel p').textContent='这次没有留下游客拍到的片段。';
   $('#exhaustedReplay').hidden=true;$('#finishObservation').hidden=true;
   if(state.inputMode==='gamepad')$('#exhaustedRetry').textContent='重新尝试 · A';
   $('#exhaustedPanel').hidden=false;$('#exhaustedRetry').focus({preventScroll:true});
 }
 function beginReplay() {
   if(!['monkey','exhausted'].includes(state.mode))return;
-  if(!state.recording?.carClip){
-    ui.caption.textContent='靠近路边，与车里的游客互动后即可回看。';
+  if(!state.recording?.visitorClip){
+    ui.caption.textContent='游客拍到猴子后，就能回看这段动作。';
     state.captionUntil=performance.now()+3000;
     return;
   }
   const now=performance.now(),outgoing=sceneFrame(now);
-  state.replayClip=state.recording.carClip;
+  state.replayClip=state.recording.visitorClip;
   world.render(outgoing,now);
   state.orbitStartedAt=null;
   padRumble.stop();watchFeedback?.stop();cancelVoice();state.foodWarningUntil=0;showFoodWarning(now);
@@ -1047,21 +1049,25 @@ async function prepareReplay() {
   let prepared;
   try {
     replayWorld?.dispose();prepared=new ComicWorld(ui.replayCanvas,true);replayWorld=prepared;
-    const visitor=await loadVisitorShot();
-    if(state.mode!=='transition'||replayWorld!==prepared||prepared.disposed){visitor.dispose();return;}
     const clip=state.replayClip,frame=state.recording.frameAt(clip.start);
-    visitor.anchorX=worldX(frame.car.x);
-    if(Number.isFinite(frame.car.returnX))visitor.returnPositions.set(frame.car.id,frame.car.returnX);
-    prepared.scene.add(visitor.root);prepared.visitorShot=visitor;
+    if(clip.source==='car'){
+      const visitor=await loadVisitorShot();
+      if(state.mode!=='transition'||replayWorld!==prepared||prepared.disposed){visitor.dispose();return;}
+      visitor.anchorX=worldX(frame.car.x);
+      if(Number.isFinite(frame.car.returnX))visitor.returnPositions.set(frame.car.id,frame.car.returnX);
+      prepared.scene.add(visitor.root);prepared.visitorShot=visitor;
+    }
     await prepared.characterReady;
     if(state.mode!=='transition'||replayWorld!==prepared)return;
     if(!prepared.inkMonkey.loaded)throw new Error('Replay character did not load');
     $('#foodHud').hidden=true;$('#hungerHud').hidden=true;$('#exhaustedPanel').hidden=true;
     $('#finishObservation').hidden=true;$('#recordingStatus').hidden=true;
-    ui.replayPanel.classList.toggle('orbit-intro',!prefersReducedMotion);
-    ui.replayPanel.hidden=false;setReplayView(prefersReducedMotion?'phone':'car');
-    prepared.render({...frame,viewpoint:prefersReducedMotion?'phone':'car',orbitProgress:prefersReducedMotion?1:0,snap:true},clip.start*1000);
+    const orbit=!prefersReducedMotion && clip.source==='car';
+    ui.replayPanel.classList.toggle('orbit-intro',orbit);
+    ui.replayPanel.hidden=false;setReplayView(orbit?'car':'phone');
+    prepared.render({...frame,viewpoint:orbit?'car':'phone',orbitProgress:orbit?0:1,snap:true},clip.start*1000);
     state.replayTimeline = visitorClipTimeline(clip.duration);
+    if(clip.source==='walker'||frame.car?.response==='拍摄')state.replayTimeline.cues=state.replayTimeline.cues.slice(0,1);
     state.replayDuration = state.replayTimeline.duration;
     $('#replayTime').textContent=`00:00 / ${formatTime(state.replayDuration)}`;
     $('#transitionStatus').textContent='';state.replayReady=true;world.dispose();
@@ -1079,7 +1085,7 @@ function updateReplayTransition(now) {
   if(stage==='hold'&&!state.replayReady&&!state.replayLoadFailed)void prepareReplay();
   if(stage!=='complete')return;
   overlay.hidden=true;
-  if(!prefersReducedMotion) {
+  if(!prefersReducedMotion && state.replayClip.source==='car') {
     if(state.orbitStartedAt===null)state.orbitStartedAt=now;
     const progress=clamp((now-state.orbitStartedAt)/(1000*ORBIT_SECONDS),0,1);
     const sourceTime=state.replayClip.start;
@@ -1110,7 +1116,7 @@ function startReplay() {
   cancelVoice();state.replayElapsed=0;state.replayPlaying=true;state.replayFinished=false;state.lineIndex=-1;state.replaySnap=true;
   state.lastTick=performance.now();
   visitorVoice.retry();
-  ui.replayTitle.textContent='车窗边的相遇';
+  ui.replayTitle.textContent=state.replayClip.source==='walker'?'路过的人停下了脚步':'车窗边的相遇';
   $('#visitorLine').textContent='';$('#replayPlay').textContent='暂停';
 }
 function updateReplay(seconds) {

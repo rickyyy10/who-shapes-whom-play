@@ -333,6 +333,12 @@ export class ComicWorld {
       this.camera.position.set(x + offset, phone ? 1.75 : 1.9, phone ? -0.7 : -1.3);
       this.camera.lookAt(x, 0.95+(frame.character?.y??0), frame.character?.z ?? this.monkey.root.position.z);
       this.car.root.visible = false;
+      if(frame.walker?.phase==='filming') {
+        const w=frame.walker;
+        this.walker.root.visible=false;
+        this.camera.position.set((w.x-.5)*12,1.65,w.z);
+        this.camera.lookAt(x,.68+(frame.character?.y??0),targetZ);
+      }
     }
     this.renderer.render(this.scene, this.camera);
   }

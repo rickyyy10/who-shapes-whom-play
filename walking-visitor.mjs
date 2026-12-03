@@ -244,6 +244,9 @@ export class WalkingVisitor {
   update(now, seconds, context) {
     const {playerX,playerZ,gesturing}=context;
     if (this.stolenItem && this.phase!=='reaching') return this.updateRecovery(now,seconds,context);
+    if(context.active!==false && context.foraging && !this.hasFilmed && this.hasItem('phone')
+      && ['walking','watching','passing'].includes(this.phase) && inEncounterArea(this.x)
+      && this.distanceTo(playerX,playerZ)<7)return this.startFilming(now);
     if(context.active!==false&&context.waving&&!this.hasFilmed&&inEncounterArea(this.x)
       &&['walking','watching','passing'].includes(this.phase)&&this.distanceTo(playerX,playerZ)<5.5)
       return this.startFilming(now);
