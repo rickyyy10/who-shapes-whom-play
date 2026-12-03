@@ -34,6 +34,13 @@ export class ContinuousRecording {
     this.carRun = null;
     this.carClip = null;
   }
+  start(frame,now) {
+    if(this.startedAt!==null)return;
+    this.startedAt=now;
+    const first={...frame,t:0};
+    this.frames=[first];
+    this.trackCarInteraction(first);
+  }
   sample(frame, now, confirmationMs = 0) {
     if (!Number.isFinite(frame.x) || !Number.isFinite(now)) return false;
     if (this.startedAt === null) {
