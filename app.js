@@ -370,12 +370,12 @@ function commitEatFood(now=performance.now()) {
   markInteraction(now);
   if(item.type==='meat') {
     const before=state.health;
-    if(state.recording)state.health=healthAfterMeat(before);
+    state.health=healthAfterMeat(before);
     state.foodWarningUntil=now+MEAT_PENALTY.warningMs;
     const damage=Math.round(before-state.health);
     $('#foodGain').textContent=`−${damage}`;$('#foodGain').dataset.kind='damage';
     const hud=$('#hungerHud');hud.classList.remove('recovered','damaged');void hud.offsetWidth;hud.classList.add('damaged');
-    $('#foodWarningDetail').textContent=state.recording?`吃下香肠 · 体力 −${damage}`:'猴子不喜欢香肠';
+    $('#foodWarningDetail').textContent=`吃下香肠 · 体力 −${damage}`;
     addEvent(`吃下香肠，体力减少 ${damage}，触觉警告持续 5 秒。`);
     showEnergy();
     if(state.health<=0)exhaustExperience(now);
@@ -544,7 +544,7 @@ function showEnergy() {
   $('#hungerVignette').style.setProperty('--urgency',String(redIntensity(state.health)));
 }
 function updateHunger(now,seconds) {
-  if(!state.recording || state.mode!=='monkey')return;
+  if(state.mode!=='monkey')return;
   if(state.inputMode==='camera'&&now-state.lastPoseAt>700)return;
   state.health=energyAfter(state.health,seconds,(now-state.lastInteractionAt)/1000);
   showEnergy();
@@ -559,13 +559,13 @@ function roadImpact(event,now) {
   const encounter=state.encounters.find(entry=>entry.round===state.round);
   if(encounter&&encounter.response!=='投喂')encounter.response='碰撞';
   cancelRoadAction();
-  const damage=state.recording?Math.min(state.health,event.damage):0;
+  const damage=Math.min(state.health,event.damage);
   padPulse('impact',now);
   state.health-=damage;state.impactUntil=now+850;
   state.recoil={x:state.character.x,z:state.character.z,to:recoilTarget(state.character,event),started:now};
   $('#foodGain').textContent=`−${Math.ceil(damage)}`;$('#foodGain').dataset.kind='damage';
   const hud=$('#hungerHud');hud.classList.remove('damaged');void hud.offsetWidth;hud.classList.add('damaged');
-  describeEncounter(state.recording?`车辆没能及时停住，猴子被撞到，体力减少 ${Math.ceil(damage)}。`:'车辆没能及时停住，猴子被撞到了。',now);
+  describeEncounter(`车辆没能及时停住，猴子被撞到，体力减少 ${Math.ceil(damage)}。`,now);
   showEnergy();
   if(state.health<=0)exhaustExperience(now);
 }
@@ -576,6 +576,15 @@ function exhaustExperience(now) {
   state.car?.leave('experience-ended');
   if(state.walker?.phase==='reaching')state.walker.phase='escaping';
   state.mode='exhausted';state.keys.clear();state.pose={...restingPose(),crouch:true};
+  if(!state.recording){
+    state.mode='ended';padRumble.stop();stopCamera();watchFeedback?.stop();
+    ui.phaseLabel.textContent='体力耗尽';
+    $('#startObservation').hidden=true;$('#recordingStatus').hidden=true;
+    $('#exhaustedReplay').hidden=true;
+    $('#exhaustedPanel p').textContent='这次探索结束了。可以重新开始，沿途找食物补充体力。';
+    $('#exhaustedPanel').hidden=false;$('#exhaustedRetry').focus({preventScroll:true});
+    return;
+  }
   if(Number.isFinite(state.nextWalkerAt)) {
     state.nextWalkerAt=Infinity;state.nextEncounterAt=now+2600;
   }
@@ -639,14 +648,14 @@ function startExperience(inputMode) {
   }
   ui.entry.hidden=true;
   $('#app').focus({preventScroll:true});
-  ui.manualControls.hidden=inputMode!=='keyboard';$('#hungerHud').hidden=true;
+  ui.manualControls.hidden=inputMode!=='keyboard';$('#hungerHud').hidden=false;
   $('#foodHud').hidden=false;
   $('#handPreview').hidden=inputMode!=='camera';
   if(inputMode==='camera'){
     $('#cameraControls').prepend(ui.trackingChip);
     $('#cameraControls').hidden=false;
   }
-  $('#hungerVignette').hidden=true;$('#finishObservation').hidden=true;
+  $('#hungerVignette').hidden=false;$('#finishObservation').hidden=true;
   $('.round-line').hidden=true;$('.round-marks').hidden=true;
   $('#startObservation').hidden=false;
   $('#startObservation').textContent=inputMode==='gamepad'?'开始记录 · 菜单键':inputMode==='keyboard'?'开始记录 · P':'开始记录';
